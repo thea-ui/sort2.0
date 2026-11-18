@@ -204,7 +204,8 @@ if (serveFrontend) {
   );
 
   app.use((req, res, next) => {
-    if (req.method !== 'GET' || !req.accepts('html')) return next();
+    // HEAD must receive the same SPA headers as GET (health checks and curl -I).
+    if ((req.method !== 'GET' && req.method !== 'HEAD') || !req.accepts('html')) return next();
     if (
       req.path.startsWith('/api') ||
       req.path.startsWith('/uploads') ||
