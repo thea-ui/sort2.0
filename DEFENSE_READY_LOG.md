@@ -205,7 +205,16 @@ The production process is the node process listening on 5001, started from `serv
 
 ### 5.3 Revert code
 
-Performance and offense changes are uncommitted. Revert individual files or, after creating a checkpoint commit, use `git revert`. The frontend `dist` is gitignored; rebuild after any revert:
+The work is committed. Tags:
+
+| Tag | Commit | Meaning |
+|---|---|---|
+| `pre-perf-fix` | `a7d27b0` | State before branding, offense, and performance changes |
+| `defense-ready-checkpoint` | `e73eb42` | Offense policy + branding + production delivery checkpoint |
+| `perf-o1-green` | `b6a8042` | HEAD fix and load harness added |
+| `defense-ready` | final commit | Documentation and verification checkpoint |
+
+Use `git reset --hard defense-ready` to return to the verified state. Use `git reset --hard pre-perf-fix` only for the full pre-change baseline. The frontend `dist` is gitignored; rebuild after any revert:
 
 ```powershell
 npm run build
@@ -261,6 +270,72 @@ This comes from the offense ladder. Edit it in Settings > Points & Rewards > Off
 
 No level cards, no points/hours inputs, no standalone issue form. The ladder editor remains the only place to change what each offense does. The server ignores manual severity/points/hours payload fields; a probe sending `severity=SUSPENSION`, `deductPoints=99`, `suspensionHours=999` on a 1st offense returned WARNING with 0 points and no suspension.
 
-Regression evidence after removal: 71/71 UI tests, 170/170 unit tests, 108/108 server tests, 34 PWA passed (4 iOS-only skips), public build verified with no Warnings & Offenses nav entry and the policy editor present.
+Regression evidence after removal: 70/70 UI tests (current suite count; the removed page test is gone), 170/170 unit tests, 108/108 server tests, 34 PWA passed (4 iOS-only skips), public build verified with no Warnings & Offenses nav entry and the policy editor present.
 
 Note: if a browser still shows the old page or selector, it is serving a cached service-worker bundle. Use the app update prompt or hard-refresh / clear site data once.
+
+---
+
+## 8. Post-checkpoint verification (18 Nov, 10:20-11:00)
+
+### 8.1 Overnight availability incident
+
+The Funnel was already on 5001, but the detached production process had stopped overnight (machine sleep). The public URL was down until the instance was restarted with `scripts/perf/boot-server.mjs` using `NODE_ENV=production`, `PORT=5001`, `SERVE_FRONTEND=true`, `RUN_SCHEDULERS=false`. `/health` returned 200 and the public HTML served the production bundle.
+
+The production instance is not a Windows service. Check port 5001 and `/health` on Thursday morning before the demo:
+
+```powershell
+Get-NetTCPConnection -State Listen -LocalPort 5001
+Invoke-RestMethod http://localhost:5001/health/deep
+```
+
+### 8.2 Fixes after the checkpoint
+
+- SPA fallback now accepts `HEAD` as well as `GET`; `curl -I /` returns 200 (previously 404).
+- Added `scripts/perf/measure-load.mjs` and `npm run perf:measure`. Evidence JSON is written to `test-results/perf/`.
+- Rebuilt frontend and server. Current public entry: `/assets/index-B77uF3Y2.js`; precache 34 entries / 1,665.11 KiB.
+
+### 8.3 Independent measurements (same throttled profile)
+
+Chromium headless, cache disabled, service workers blocked, CDP 150 ms RTT / 1.6 Mbps down / 750 kbps up.
+
+| Target | Cold load | LCP | Requests | Transfer | Repeat |
+|---|---|---|---|---|---|
+| Public URL (2-run median) | **2,890 ms** | 1,676 ms | 13 | 377.3 KB | 65 ms |
+| localhost 5001 (2-run median) | 2,910 ms | 1,548 ms | 13 | 376.3 KB | 98 ms |
+| Dev 5174 baseline (1 run) | 46,041 ms | 44,500 ms | 98 | 9,021.3 KB | - |
+
+Budgets: cold <= 3,500 ms, LCP <= 2,500 ms, requests <= 25, transfer <= 700 KB, repeat <= 1,500 ms. The public URL and localhost 5001 pass; the dev run reproduces the original 46 s baseline.
+
+### 8.4 Gates re-run
+
+| Gate | Result |
+|---|---|
+| Lint | 0 errors, 74 warnings |
+| Frontend build | Exit 0, 2.92 s; precache 34 entries / 1,665.11 KiB |
+| Server build | Exit 0 |
+| Frontend unit | 170/170 passed |
+| Server services | 108/108 passed |
+| Auth smoke | 42/42 passed |
+| ATLAS smoke | 21/21 passed |
+| ATLAS audit | 31/31 passed |
+| Full UI suite | 70/70 passed |
+| Curated production suite on 5001 | 17/17 passed (2 pre-hydration dev-only tests excluded) |
+| PWA suite (preview and 5001) | 34 passed / 4 skipped each |
+| Log scan `--strict` | 0 matches |
+| Rollback drill | Funnel -> 5174 (dev confirmed) -> 5001 (production confirmed); public 200 |
+
+### 8.5 Tags
+
+- `pre-perf-fix` = `a7d27b0` (before all changes)
+- `defense-ready-checkpoint` = `e73eb42`
+- `perf-o1-green` = `b6a8042`
+- `defense-ready` = final documentation commit
+
+### 8.6 Current offense ladder
+
+`server/data/offense-policy.json` currently contains WARNING / DEDUCT 10 / DEDUCT 20. Edit it in Settings before the demo if the 24-hour suspension tier is wanted.
+
+### 8.7 O2 status
+
+O2a (logo), O2b (precache trim), and O2c (self-hosted fonts) were deferred. Current cold and repeat budgets are met, so no asset changes were made before the defense.

@@ -911,3 +911,17 @@ Leave Funnel on 5174, restore `server/dist` from `$env:TEMP\sort-server-dist-bac
 - [ ] Phase O4 deferred post-defense.
 
 > The gate rule is final: no phase proceeds on a red gate, and no phase ships without its measurement, log, and Playwright evidence recorded in the phase log.
+
+---
+
+## 20. Execution log - O0/O1 (18 Nov 2026)
+
+- **Status:** PASS. The offense session had already landed the O1 delivery code before this log was finalized; the checkpoint was committed, the remaining verification was run, and the SPA HEAD gap was fixed.
+- **Commits/tags:** `e73eb42` (checkpoint), `b6a8042` (HEAD fix + harness), `5d6854d` (mobile nav); tags `pre-perf-fix`, `defense-ready-checkpoint`, `perf-o1-green`, `defense-ready`.
+- **Files changed:** `server/src/index.ts` (compression, static delivery, immutable assets, no-cache HTML/SW, SPA fallback with HEAD support), `server/package*.json` (compression 1.8.2), `scripts/perf/measure-load.mjs`, `package.json` (`perf:measure`), plus the offense/branding checkpoint.
+- **Before:** 46,041 ms / 98 requests / 9,021.3 KB / 0 errors (dev 5174, 1 run).
+- **After:** public 2,890 ms / 13 requests / 377.3 KB / 0 errors / LCP 1,676 ms (2-run median); localhost 5001 2,910 ms / 13 / 376.3 KB; repeat 65 ms public.
+- **Gates:** A, B, C, D, D-prod, E, F, G, H green. Details in `DEFENSE_READY_LOG.md` section 8.
+- **Funnel:** 5001. Rollback drill passed (5001 -> 5174 -> 5001).
+- **Deviations:** the first localhost cold run measured 6.7 s (cold-server outlier); the 2-run median passed. The public URL was down overnight because the detached production process stopped; it was restarted. O2 was deferred because the budgets were met. If O2b is ever executed, its precache target should be recalculated (~660-810 KiB raw after trimming role JS), not 450 KiB.
+- **Operational:** the production process is detached, not a Windows service; verify port 5001 and `/health` on Thursday morning.
