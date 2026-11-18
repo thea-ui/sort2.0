@@ -173,7 +173,7 @@ export const MOBILE_PRIMARY_ITEMS: Record<'MRF' | 'ADMIN', MobileNavItem[]> = {
     { id: 'overview', label: 'Overview', icon: LayoutDashboard },
     { id: 'dispatches', label: 'Dispatches', icon: Truck },
     { id: 'mrf-walkin', label: 'Walk-in', icon: Recycle },
-    { id: 'mrf-scrap', label: 'Scrap', icon: Trash2 },
+    { id: 'mrf-bin-map', label: 'Bin Map', icon: MapPin },
   ],
   ADMIN: [
     { id: 'overview', label: 'Overview', icon: BarChart2 },
