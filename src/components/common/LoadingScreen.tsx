@@ -14,7 +14,7 @@ interface LoadingScreenProps {
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({
   label = 'Loading…',
 }) => {
-  const { schoolName, schoolAcronym, logoUrl, brandingSource } = useTheme();
+  const { schoolName, schoolAcronym, logoUrl, brandingSource, brandingReady } = useTheme();
   const identity = resolveBrandIdentity({ schoolName, schoolAcronym, logoUrl, brandingSource });
 
   return (
@@ -22,13 +22,17 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({
       <div className="flex flex-col items-center gap-4 px-6 text-center">
         <div className="sort-boot-mark">
           <span className="sort-boot-ring" aria-hidden="true" />
-          <img src={identity.logoSrc} alt="" className="h-11 w-11 object-contain" />
+          {brandingReady && (
+            <img src={identity.logoSrc} alt="" className="h-11 w-11 object-contain" />
+          )}
         </div>
 
         <div>
-          <p className="text-[13px] font-bold tracking-tight text-[var(--text-strong)]">
-            {identity.displayName}
-          </p>
+          {brandingReady && (
+            <p className="text-[13px] font-bold tracking-tight text-[var(--text-strong)]">
+              {identity.displayName}
+            </p>
+          )}
           <p className="mt-1 text-[11px] font-medium text-[var(--text-strong)]/50">{label}</p>
         </div>
       </div>

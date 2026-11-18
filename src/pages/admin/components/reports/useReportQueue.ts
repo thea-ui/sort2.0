@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Report, User as UserType, ReportStatus } from '../../../../types';
 import { toast } from '../../../../hooks/useToast';
 import {
-  computeOffenseSeverity,
   filterQueueReports,
   groupReportsByLocation,
   ReportQueueScope,
@@ -13,7 +12,6 @@ const DEFAULT_JUSTIFICATION = 'False report submission / Non-existent waste haza
 export interface UseReportQueueArgs {
   reports: Report[];
   users: UserType[];
-  settings?: { dismissPointPenalty?: number; falseReportPointPenalty?: number } | null;
   verifyReport: (reportId: string) => void;
   verifyReportsBatch?: (reportIds: string[]) => Promise<void>;
   dispatchReport: (reportId: string, mrfId: string, mrfName: string) => void;
@@ -24,25 +22,17 @@ export interface UseReportQueueArgs {
     completionNotes?: string,
     collectedOutcome?: string,
   ) => void;
-  addOffense: (
-    userId: string,
-    description: string,
-    severity?: 'WARNING' | 'DEDUCT' | 'SUSPENSION',
-    reportId?: string,
-  ) => void;
-  deductPoints: (userId: string, amount: number, reason?: string) => void;
+  addOffense: (userId: string, description: string, reportId?: string) => Promise<any>;
 }
 
 export function useReportQueue({
   reports,
   users,
-  settings,
   verifyReport,
   verifyReportsBatch,
   dispatchReport,
   updateReportStatus,
   addOffense,
-  deductPoints,
 }: UseReportQueueArgs) {
   const [activeFilter, setActiveFilter] = useState<ReportQueueScope>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -167,23 +157,17 @@ export function useReportQueue({
   const confirmRejectReport = async () => {
     if (!rejectConfirmReport) return;
     const report = rejectConfirmReport;
-    const dismissPenalty = settings?.dismissPointPenalty ?? 10;
 
-    const reporter = users.find((u) => u.id === report.reporterId);
-    const autoSeverity = computeOffenseSeverity(reporter?.warningsCount ?? 0);
-
+    let offenseMessage = 'Offense recorded.';
     try {
       if (report.reporterId) {
-        await addOffense(
+        const result = await addOffense(
           report.reporterId,
           rejectJustification ||
             `False or improper report: "${report.title}" at ${report.locationName}`,
-          autoSeverity,
           report.id,
         );
-        if (autoSeverity === 'DEDUCT') {
-          await deductPoints(report.reporterId, dismissPenalty, `Marked fake: ${report.title}`);
-        }
+        offenseMessage = result?.message || offenseMessage;
       }
       if (updateReportStatus) {
         await updateReportStatus(
@@ -198,13 +182,7 @@ export function useReportQueue({
       return;
     }
 
-    const sevLabel =
-      autoSeverity === 'WARNING'
-        ? 'Warning'
-        : autoSeverity === 'DEDUCT'
-          ? `${dismissPenalty} pts deducted`
-          : 'Account suspended';
-    toast.success(`Report dismissed. ${sevLabel} for ${report.reporterName}.`);
+    toast.success(`Report dismissed. ${offenseMessage} for ${report.reporterName}.`);
     closeRejectModal();
     if (eyeModalReport?.id === report.id) setEyeModalReport(null);
   };

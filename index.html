@@ -83,6 +83,16 @@
         width: 44px;
         height: 44px;
         object-fit: contain;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+      }
+
+      .boot-mark img.is-ready {
+        opacity: 1;
+      }
+
+      .boot-name:empty {
+        display: none;
       }
 
       .boot-ring {
@@ -140,21 +150,11 @@
         } catch (e) {}
       })();
     </script>
-  </head>
-  <body>
-    <div id="boot-splash" role="status" aria-label="Loading">
-      <div class="boot-center">
-        <div class="boot-mark">
-          <span class="boot-ring" aria-hidden="true"></span>
-          <img id="boot-logo" src="/SORT_LOGO.png" alt="" />
-        </div>
-        <p class="boot-name" id="boot-name">S.O.R.T.</p>
-        <p class="boot-label">Loading…</p>
-      </div>
-    </div>
     <script>
-      // Use the last cached tenant brand on the boot splash so a reload never
-      // flashes the default SORT green for a branded school.
+      // Read the last cached tenant brand before the splash markup is parsed.
+      // The boot logo therefore starts as the school mark instead of flashing
+      // the SORT default. No cache means the brand is still unknown: the splash
+      // shows only the ring until React resolves /api/settings/public.
       (function () {
         try {
           var raw = localStorage.getItem('sortv2_theme_cache_v2');
@@ -162,19 +162,46 @@
           var theme = JSON.parse(raw) || {};
           var logoUrl = typeof theme.logoUrl === 'string' ? theme.logoUrl.trim() : '';
           var schoolName = typeof theme.schoolName === 'string' ? theme.schoolName.trim() : '';
-          var logo = document.getElementById('boot-logo');
-          var name = document.getElementById('boot-name');
-          if (logoUrl && logo) {
-            // Keep the bundled mark visible until the tenant logo is ready so
-            // the card never goes blank on a slow first paint.
-            var probe = new Image();
-            probe.onload = function () {
-              logo.src = logoUrl;
-            };
-            probe.src = logoUrl;
-          }
-          if (schoolName && name) name.textContent = schoolName;
+          window.__sortBootBrand = {
+            logoSrc: logoUrl || '/SORT_LOGO.png',
+            name: schoolName || 'S.O.R.T.',
+          };
         } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="boot-splash" role="status" aria-label="Loading">
+      <div class="boot-center">
+        <div class="boot-mark">
+          <span class="boot-ring" aria-hidden="true"></span>
+          <img id="boot-logo" alt="" />
+        </div>
+        <p class="boot-name" id="boot-name"></p>
+        <p class="boot-label">Loading…</p>
+      </div>
+    </div>
+    <script>
+      // Paint the cached tenant mark immediately (no default-logo swap) and
+      // only reveal it once decoded. With no cache, leave the mark empty and
+      // let the React LoadingScreen resolve branding first.
+      (function () {
+        var brand = window.__sortBootBrand;
+        if (!brand) return;
+        var logo = document.getElementById('boot-logo');
+        var name = document.getElementById('boot-name');
+        if (name) name.textContent = brand.name;
+        if (!logo) return;
+        var reveal = function () {
+          logo.classList.add('is-ready');
+        };
+        logo.addEventListener('load', reveal);
+        logo.onerror = function () {
+          logo.onerror = null;
+          logo.src = '/SORT_LOGO.png';
+        };
+        logo.src = brand.logoSrc;
+        if (logo.complete && logo.naturalWidth > 0) reveal();
       })();
     </script>
     <div id="root"></div>

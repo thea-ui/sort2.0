@@ -14,7 +14,6 @@ import { DismissReportModal } from './reports/DismissReportModal';
 interface AdminReportsTabProps {
   reports: Report[];
   users: UserType[];
-  settings?: { dismissPointPenalty?: number; falseReportPointPenalty?: number } | null;
   verifyReport: (reportId: string) => void;
   verifyReportsBatch?: (reportIds: string[]) => Promise<void>;
   dispatchReport: (reportId: string, mrfId: string, mrfName: string) => void;
@@ -25,17 +24,11 @@ interface AdminReportsTabProps {
     completionNotes?: string,
     collectedOutcome?: string,
   ) => void;
-  addOffense: (
-    userId: string,
-    description: string,
-    severity?: 'WARNING' | 'DEDUCT' | 'SUSPENSION',
-    reportId?: string,
-  ) => void;
-  deductPoints: (userId: string, amount: number, reason?: string) => void;
+  addOffense: (userId: string, description: string, reportId?: string) => Promise<any>;
 }
 
 export const AdminReportsTab: React.FC<AdminReportsTabProps> = (props) => {
-  const { users, settings } = props;
+  const { users } = props;
   const queue = useReportQueue(props);
 
   return (
@@ -121,7 +114,6 @@ export const AdminReportsTab: React.FC<AdminReportsTabProps> = (props) => {
         <DismissReportModal
           report={queue.rejectConfirmReport}
           users={users}
-          settings={settings}
           justification={queue.rejectJustification}
           onJustificationChange={queue.setRejectJustification}
           onConfirm={queue.confirmRejectReport}

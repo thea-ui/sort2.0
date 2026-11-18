@@ -201,9 +201,20 @@ export const apiService = {
     return fetchAPI('/users/leaderboard');
   },
 
+  getOffensePolicy: async (): Promise<any> => {
+    return fetchAPI('/offense-policy');
+  },
+
+  updateOffensePolicy: async (policy: unknown): Promise<any> => {
+    return fetchAPI('/offense-policy', {
+      method: 'PUT',
+      body: JSON.stringify(policy),
+    });
+  },
+
   warnUser: async (
     userId: string,
-    payload: { description: string; severity: 'WARNING' | 'DEDUCT' | 'SUSPENSION'; reportId?: string }
+    payload: { description: string; reportId?: string }
   ): Promise<any> => {
     return fetchAPI(`/users/${userId}/warn`, {
       method: 'POST',

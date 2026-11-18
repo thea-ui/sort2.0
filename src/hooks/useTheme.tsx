@@ -438,28 +438,36 @@ export function coerceThemeState(raw: unknown): ThemeState | null {
 
 interface ThemeContextValue extends ThemeState {
   refresh: () => Promise<void>;
+  /**
+   * True once branding is known: either restored from cache or received from
+   * the server. Consumers must keep the logo hidden while false so a cold
+   * cache never paints the SORT default before the tenant mark.
+   */
+  brandingReady: boolean;
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<ThemeState>(() => loadCachedTheme() ?? DEFAULT_THEME_STATE);
+  const [initialCache] = useState<ThemeState | null>(() => loadCachedTheme());
+  const [state, setState] = useState<ThemeState>(() => initialCache ?? DEFAULT_THEME_STATE);
+  const [brandingReady, setBrandingReady] = useState<boolean>(() => initialCache !== null);
   const stateRef = useRef(state);
   stateRef.current = state;
 
   // Apply the cached brand before first paint (layout effect), so the default
   // green palette in index.css is never shown on a branded deployment.
   useLayoutEffect(() => {
-    const cached = loadCachedTheme();
-    const initial = cached ?? DEFAULT_THEME_STATE;
+    const initial = initialCache ?? DEFAULT_THEME_STATE;
     applyThemeToDocument(initial.colors);
     applyBrowserMetadata(initial);
     saveResolvedVars(initial.colors);
-    logAppliedIdentity(initial, Boolean(cached));
-  }, []);
+    logAppliedIdentity(initial, initialCache !== null);
+  }, [initialCache]);
 
   const commit = useCallback((next: ThemeState) => {
     setState(next);
+    setBrandingReady(true);
     saveThemeCache(next);
     applyThemeToDocument(next.colors);
     applyBrowserMetadata(next);
@@ -478,6 +486,9 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (import.meta.env.DEV) {
         console.warn('[Theme] Refresh failed; keeping cached brand', err?.message ?? err);
       }
+      // A failed first fetch must not leave the splash logo-less forever; the
+      // current state is the best fallback available.
+      setBrandingReady(true);
       applyThemeToDocument(stateRef.current.colors);
       applyBrowserMetadata(stateRef.current);
     }
@@ -524,7 +535,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     };
   }, [commit]);
 
-  return <ThemeContext.Provider value={{ ...state, refresh }}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={{ ...state, refresh, brandingReady }}>
+      {children}
+    </ThemeContext.Provider>
+  );
 };
 
 export function useTheme(): ThemeContextValue {

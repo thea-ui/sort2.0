@@ -10,7 +10,6 @@ import { AdminSettingsTab } from './components/AdminSettingsTab';
 import { AdminUsersTab } from './components/AdminUsersTab';
 import { AdminAuditLogsTab } from './components/AdminAuditLogsTab';
 import { ReportsHubTab } from './components/reports-hub/ReportsHubTab';
-import { AdminWarningsTab } from './components/warnings/AdminWarningsTab';
 import { AdminSyncLogsTab } from './components/sync/AdminSyncLogsTab';
 import { SETTINGS_SUBITEMS } from '../../components/layout/DashboardLayout';
 import { useToast } from '../../hooks/useToast';
@@ -22,21 +21,18 @@ export interface AdminDashboardProps {
 
 /**
  * Admin console shell. Views live in dedicated modules:
- * warnings/AdminWarningsTab, sync/AdminSyncLogsTab,
- * plus the per-domain tabs under components/.
+ * sync/AdminSyncLogsTab, plus the per-domain tabs under components/.
  */
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab, setActiveTab }) => {
   const {
     users,
     reports,
     bins,
-    offenses,
     settings,
     syncLogs,
     updateSettings,
     resetDatabase,
     addOffense,
-    deductPoints,
     triggerSync,
     verifyReport,
     verifyReportsBatch,
@@ -66,13 +62,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab, setAc
         <AdminReportsTab
           reports={reports}
           users={users}
-          settings={settings}
           verifyReport={verifyReport}
           verifyReportsBatch={verifyReportsBatch}
           dispatchReport={dispatchReport}
           updateReportStatus={updateReportStatus}
           addOffense={addOffense}
-          deductPoints={deductPoints}
         />
       )}
 
@@ -94,11 +88,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab, setAc
       {activeTab === 'admin-users' && <AdminUsersTab users={users} />}
 
       {activeTab === 'admin-audit-logs' && <AdminAuditLogsTab />}
-
-      {/* WARNINGS & OFFENSES */}
-      {activeTab === 'admin-warnings' && (
-        <AdminWarningsTab users={users} offenses={offenses} addOffense={addOffense} />
-      )}
 
       {/* SYSTEM CONFIGS & SETTINGS TABS */}
       {(activeTab === 'admin-settings' || SETTINGS_SUBITEMS.some((sub) => sub.id === activeTab)) && (

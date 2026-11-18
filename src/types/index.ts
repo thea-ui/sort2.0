@@ -272,6 +272,11 @@ export interface Offense {
   description: string;
   severity: 'WARNING' | 'DEDUCT' | 'SUSPENSION';
   timestamp: string;
+  createdAt?: string;
+  pointsDeducted?: number;
+  suspensionHours?: number;
+  issuedByName?: string | null;
+  reportId?: string | null;
   expiresAt?: string;
 }
 

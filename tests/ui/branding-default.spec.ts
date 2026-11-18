@@ -94,6 +94,42 @@ test('broken tenant logo: image and favicon fall back to the SORT mark', async (
   await expect.poll(async () => faviconHref(page)).toMatch(/SORT_LOGO\.png$/);
 });
 
+test('pre-hydration boot paints the cached tenant logo without a SORT flash', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'sortv2_theme_cache_v2',
+      JSON.stringify({
+        colors: { primary: '#00271D', secondary: '#00A77C', accent: '#00A77C', gold: '#C69B26' },
+        schoolName: 'Hinigaran National High School',
+        schoolAcronym: 'HNHS',
+        logoUrl: '/favicon.svg',
+        brandingSource: 'tenant',
+      })
+    );
+  });
+  // Keep the pre-hydration splash on screen by never shipping the React entry.
+  await page.route('**/src/main.tsx*', (route) => route.abort());
+  await page.goto('/');
+
+  const logo = page.locator('#boot-logo');
+  await expect(logo).toHaveAttribute('src', /favicon\.svg$/);
+  await expect(logo).toHaveClass(/is-ready/);
+  await expect(page.locator('#boot-name')).toHaveText('Hinigaran National High School');
+});
+
+test('pre-hydration boot stays logo-less on a cold cache instead of flashing SORT', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.removeItem('sortv2_theme_cache_v2');
+    localStorage.removeItem('sortv2_theme_vars_v2');
+  });
+  await page.route('**/src/main.tsx*', (route) => route.abort());
+  await page.goto('/');
+
+  expect(await page.locator('#boot-logo').getAttribute('src')).toBeNull();
+  await expect(page.locator('#boot-logo')).toHaveCSS('opacity', '0');
+  expect(await page.locator('#boot-name').textContent()).toBe('');
+});
+
 test('pre-hydration boot applies cached theme variables before the app bundle loads', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(

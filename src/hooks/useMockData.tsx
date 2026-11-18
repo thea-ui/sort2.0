@@ -68,7 +68,7 @@ interface MockDataContextType {
   triggerSync: (system: string) => void;
   updateSettings: (newSettings: Partial<SystemSettings>) => void;
   resetDatabase: () => void;
-  addOffense: (userId: string, description: string, severity?: 'WARNING' | 'DEDUCT' | 'SUSPENSION', reportId?: string) => Promise<any>;
+  addOffense: (userId: string, description: string, reportId?: string) => Promise<any>;
   deductPoints: (userId: string, amount: number, reason?: string) => Promise<any>;
   claimCertificate: (certName: string) => Promise<void>;
   dismissNotification: (notificationId: string) => void;
@@ -891,45 +891,56 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setSettings(prev => ({ ...(prev ?? DEFAULT_SETTINGS), ...newSettings }));
   };
 
-  const addOffense = async (userId: string, description: string, severity?: 'WARNING' | 'DEDUCT' | 'SUSPENSION', reportId?: string) => {
-    // Auto-determine severity based on user's offense level if not provided
+  const addOffense = async (userId: string, description: string, reportId?: string) => {
     const user = users.find(u => u.id === userId);
-    const level = (user?.warningsCount ?? 0) + 1;
-    const autoSeverity: 'WARNING' | 'DEDUCT' | 'SUSPENSION' =
-      level === 1 ? 'WARNING' : level === 2 ? 'DEDUCT' : 'SUSPENSION';
-    const effectiveSeverity = severity || autoSeverity;
 
     if (!sessionStorage.getItem('sortv2_token')) {
       throw new Error('You must be signed in to file a sanction.');
     }
 
-    // The server is the source of truth. Never fall back to a local-only write:
-    // it would show a sanction that does not exist for anyone else.
-    const data = await apiService.warnUser(userId, { description, severity: effectiveSeverity, reportId });
+    const data = await apiService.warnUser(userId, {
+      description,
+      ...(reportId ? { reportId } : {}),
+    });
+    const effectiveSeverity = data.offense?.severity ?? 'WARNING';
 
     setUsers(prev => prev.map(u => {
-      if (u.id === userId) {
-        const updated: any = { ...u, warningsCount: data.warningsCount ?? u.warningsCount + 1 };
-        if (data.pointsDeducted > 0) updated.points = Math.max(0, u.points - data.pointsDeducted);
-        if (effectiveSeverity === 'SUSPENSION') {
-          updated.accountStatus = 'SUSPENDED';
-          updated.suspendedUntil = data.offense?.expiresAt || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-        }
-        return updated;
+      if (u.id !== userId) return u;
+      if (data.user) {
+        return {
+          ...u,
+          name: data.user.name ?? u.name,
+          points: data.user.points ?? u.points,
+          warningsCount: data.user.warningsCount ?? u.warningsCount,
+          accountStatus: data.user.accountStatus ?? u.accountStatus,
+          suspendedUntil: data.user.suspendedUntil ?? u.suspendedUntil,
+        };
       }
-      return u;
+      const updated: any = { ...u, warningsCount: data.warningsCount ?? u.warningsCount + 1 };
+      if (data.pointsDeducted > 0) updated.points = Math.max(0, u.points - data.pointsDeducted);
+      if (effectiveSeverity === 'SUSPENSION') {
+        updated.accountStatus = 'SUSPENDED';
+        updated.suspendedUntil = data.offense?.expiresAt || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      }
+      return updated;
     }));
 
+    const createdAt = data.offense?.createdAt ? new Date(data.offense.createdAt) : new Date();
     const newOffense: Offense = {
       id: data.offense?.id || `off-${Date.now()}`,
       userId,
-      userName: users.find(u => u.id === userId)?.name || 'Unknown User',
+      userName: data.user?.name || user?.name || 'Unknown User',
       description,
-      severity: effectiveSeverity,
-      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      severity: data.offense?.severity ?? effectiveSeverity,
+      timestamp: createdAt.toISOString().replace('T', ' ').substring(0, 16),
+      createdAt: data.offense?.createdAt,
+      pointsDeducted: data.pointsDeducted ?? data.offense?.pointsDeducted ?? 0,
+      suspensionHours: data.suspensionHours ?? data.offense?.suspensionHours ?? undefined,
+      issuedByName: data.offense?.issuedByName ?? null,
+      reportId: reportId ?? null,
       expiresAt: data.offense?.expiresAt,
     };
-    setOffenses(prev => [newOffense, ...prev]);
+    setOffenses(prev => [newOffense, ...prev.filter(offense => offense.id !== newOffense.id)]);
     return data;
   };
 

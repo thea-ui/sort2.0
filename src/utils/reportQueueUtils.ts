@@ -1,12 +1,13 @@
 import { Report } from '../types';
 import { getReportTimestampMs } from './reportUtils';
+import { suggestSeverity, type OffenseSeverity } from './offensePolicy';
 
 /** Reports queue day-scope uses the school's local day (matches the 6 PM reset TZ). */
 export const REPORT_QUEUE_TZ = 'Asia/Manila';
 
 export type ReportQueueScope = 'ALL' | 'WASTE' | 'ASSET';
 
-export type OffenseSeverity = 'WARNING' | 'DEDUCT' | 'SUSPENSION';
+export type { OffenseSeverity } from './offensePolicy';
 
 export interface ReportQueueFilters {
   activeFilter: ReportQueueScope;
@@ -165,6 +166,5 @@ export function getCategoryStyle(category?: string): string {
 
 /** Offense escalation by prior warning count: 1st warns, 2nd deducts, 3rd+ suspends. */
 export function computeOffenseSeverity(warningsCount = 0): OffenseSeverity {
-  const level = warningsCount + 1;
-  return level === 1 ? 'WARNING' : level === 2 ? 'DEDUCT' : 'SUSPENSION';
+  return suggestSeverity(warningsCount);
 }

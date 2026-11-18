@@ -1,63 +1,44 @@
 import React from 'react';
-import { AlertOctagon, AlertTriangle, Ban, Coins } from 'lucide-react';
+import { AlertOctagon } from 'lucide-react';
 import { Report, User as UserType } from '../../../../types';
-import { computeOffenseSeverity, OffenseSeverity } from '../../../../utils/reportQueueUtils';
 import { AppModal } from '../../../../components/common/AppModal';
+import { useOffensePolicy } from '../../../../hooks/useOffensePolicy';
+import { offenseLevelLabel, tierForOffenseCount } from '../../../../utils/offensePolicy';
 
 interface DismissReportModalProps {
   report: Report;
   users: UserType[];
-  settings?: { dismissPointPenalty?: number; falseReportPointPenalty?: number } | null;
   justification: string;
   onJustificationChange: (value: string) => void;
   onConfirm: () => void;
   onClose: () => void;
 }
 
-const SEVERITY_CONFIG: Record<
-  OffenseSeverity,
-  { label: string; desc: (penalty: number) => string; icon: React.ReactNode; cardClass: string }
-> = {
-  WARNING: {
-    label: '1st Offense — Warning',
-    desc: () => 'Logged to record only',
-    icon: <AlertTriangle size={20} className="text-amber-500" />,
-    cardClass: 'border-amber-400 bg-amber-50',
-  },
-  DEDUCT: {
-    label: '2nd Offense — Deduct Points',
-    desc: (penalty) => `${penalty} pts will be deducted`,
-    icon: <Coins size={20} className="text-orange-500" />,
-    cardClass: 'border-orange-400 bg-orange-50',
-  },
-  SUSPENSION: {
-    label: '3rd+ Offense — Account Suspension',
-    desc: () => '1 day account ban',
-    icon: <Ban size={20} className="text-rose-500" />,
-    cardClass: 'border-rose-400 bg-rose-50',
-  },
-};
-
 export const DismissReportModal: React.FC<DismissReportModalProps> = ({
   report,
   users,
-  settings,
   justification,
   onJustificationChange,
   onConfirm,
   onClose,
 }) => {
-  const penalty = settings?.dismissPointPenalty ?? 10;
   const reporter = users.find((u) => u.id === report.reporterId);
-  const severity = computeOffenseSeverity(reporter?.warningsCount ?? 0);
-  const config = SEVERITY_CONFIG[severity];
+  const policy = useOffensePolicy();
+  const { level: offenseLevel, tier } = tierForOffenseCount(policy, reporter?.warningsCount ?? 0);
+
+  const effectLabel =
+    tier.action === 'WARNING'
+      ? 'Log only (no points change)'
+      : tier.action === 'DEDUCT'
+        ? `Deduct ${tier.points} point${tier.points === 1 ? '' : 's'}`
+        : `Suspend account for ${tier.hours} hour${tier.hours === 1 ? '' : 's'}`;
 
   const confirmLabel =
-    severity === 'WARNING'
+    tier.action === 'WARNING'
       ? 'Confirm Warning'
-      : severity === 'DEDUCT'
-        ? `Confirm (-${penalty} pts)`
-        : 'Confirm (1 Day Suspension)';
+      : tier.action === 'DEDUCT'
+        ? `Confirm (-${tier.points} pts)`
+        : `Confirm (${tier.hours}h Suspension)`;
 
   return (
     <AppModal
@@ -67,7 +48,7 @@ export const DismissReportModal: React.FC<DismissReportModalProps> = ({
       }}
       icon={<AlertOctagon size={18} />}
       title="Report Dismissal"
-      description="Offense auto-determined by reporter history"
+      description="The sanction is applied automatically from the offense policy."
       size="sm"
       destructive
       confirmLabel={confirmLabel}
@@ -90,14 +71,20 @@ export const DismissReportModal: React.FC<DismissReportModalProps> = ({
         </div>
 
         <div className="space-y-2.5">
-          <label className="text-[10px] font-bold text-[var(--text-strong)]/40 uppercase tracking-wider block">
-            Offense Level (Auto)
-          </label>
-          <div className={`py-3.5 px-4 rounded-2xl border-2 text-center ${config.cardClass}`}>
-            <div className="flex justify-center mb-1.5">{config.icon}</div>
-            <p className="text-[11px] font-extrabold text-[var(--text-strong)]">{config.label}</p>
-            <p className="text-[9px] font-bold text-[var(--text-strong)]/60 mt-0.5">
-              {config.desc(penalty)}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-[10px] font-bold text-[var(--text-strong)]/40 uppercase tracking-wider">
+              Offense Level (from policy)
+            </label>
+            <span className="rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-[var(--accent-dark)]">
+              Automatic
+            </span>
+          </div>
+          <div className="rounded-2xl border border-[var(--primary)]/10 bg-[var(--background)] p-4">
+            <p className="text-sm font-extrabold text-[var(--text-strong)]">
+              {offenseLevelLabel(offenseLevel)}: {effectLabel}
+            </p>
+            <p className="mt-1 text-[10px] font-semibold text-[var(--text-strong)]/50">
+              This comes from the offense ladder. Edit it in Settings &gt; Points &amp; Rewards &gt; Offenses.
             </p>
           </div>
         </div>

@@ -17,7 +17,7 @@ export const SortLogo: React.FC<SortLogoProps> = ({
   textClassName = 'font-heading font-black tracking-tight text-[var(--text-strong)]',
   subtitle
 }) => {
-  const { schoolName, schoolAcronym, logoUrl, brandingSource } = useTheme();
+  const { schoolName, schoolAcronym, logoUrl, brandingSource, brandingReady } = useTheme();
   const [logoFailed, setLogoFailed] = useState(false);
   const numericSize = typeof size === 'number' ? size : parseInt(size, 10) || 46;
 
@@ -45,17 +45,22 @@ export const SortLogo: React.FC<SortLogoProps> = ({
         className="relative shrink-0 flex items-center justify-center transition-transform duration-200 hover:scale-105"
         style={{ width: numericSize, height: numericSize }}
       >
-        <img
-          src={logoSrc}
-          alt={identity.hasTenantLogo && !logoFailed ? `${displayName} logo` : 'S.O.R.T. Logo'}
-          onError={() => setLogoFailed(true)}
-          className="w-full h-full object-contain filter drop-shadow-sm"
-        />
+        {brandingReady && (
+          <img
+            src={logoSrc}
+            alt={identity.hasTenantLogo && !logoFailed ? `${displayName} logo` : 'S.O.R.T. Logo'}
+            onError={() => setLogoFailed(true)}
+            className="w-full h-full object-contain filter drop-shadow-sm"
+          />
+        )}
       </div>
 
       {/* Brand Title & Subtitle */}
       {showText && (
-        <div className="flex min-w-0 max-w-full flex-col justify-center">
+        <div
+          className="flex min-w-0 max-w-full flex-col justify-center"
+          style={{ visibility: brandingReady ? 'visible' : 'hidden' }}
+        >
           <span className={`${textClassName} ${nameSizeClass} leading-tight break-words`}>
             {displayName}
           </span>

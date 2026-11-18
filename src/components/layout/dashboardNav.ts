@@ -145,7 +145,6 @@ export const ADMIN_SECTIONS = ADMIN_NAV_GROUPS.map((group) => ({
 const PAGE_TITLE_ALIASES: Record<string, string> = {
   'admin-analytics': 'Overview',
   'admin-settings': 'Settings',
-  'admin-warnings': 'Warnings & Offenses',
   'admin-sync': 'Sync Logs',
   'admin-bin-map': 'Bin Map',
 };

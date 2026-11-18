@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "tiers": [
+    {
+      "action": "WARNING",
+      "points": 0,
+      "hours": 0
+    },
+    {
+      "action": "DEDUCT",
+      "points": 10,
+      "hours": 0
+    },
+    {
+      "action": "DEDUCT",
+      "points": 20,
+      "hours": 0
+    }
+  ]
+}

@@ -4,8 +4,27 @@ import { prisma } from '../lib/prisma.js';
 import { authenticate, optionalAuthenticate, requireAdmin, AuthenticatedRequest } from '../middleware/auth.js';
 import { getActiveSchoolYearId } from '../services/rollover.service.js';
 import { generateCertificatePDF, CertificatePdfBusyError } from '../services/certificate-pdf.service.js';
+import {
+  clampDeduction,
+  clampSuspensionHours,
+  loadOffensePolicy,
+  tierForOffenseCount,
+} from '../services/offense-policy.service.js';
 
 const router = Router();
+
+async function withSerializableRetry<T>(operation: () => Promise<T>, attempts = 3): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error: any) {
+      lastError = error;
+      if (error?.code !== 'P2034' || attempt === attempts - 1) throw error;
+    }
+  }
+  throw lastError;
+}
 
 // GET /api/users
 // Privacy: anonymous callers get a minimised projection (no email, employee ID,
@@ -107,97 +126,168 @@ router.get('/leaderboard', async (_req: Request, res: Response): Promise<any> =>
 router.post('/:id/warn', requireAdmin, async (req: Request, res: Response): Promise<any> => {
   try {
     const { id } = req.params;
-    const { description, severity, deductPoints, reportId } = req.body;
-    const sev = (severity || 'WARNING') as string;
-
-    if (!['WARNING', 'DEDUCT', 'SUSPENSION'].includes(sev)) {
-      return res.status(400).json({ error: `Invalid severity "${sev}"`, code: 'INVALID_SEVERITY' });
-    }
-    if (deductPoints !== undefined && (!Number.isFinite(Number(deductPoints)) || Number(deductPoints) < 0)) {
-      return res.status(400).json({ error: 'deductPoints must be a non-negative number', code: 'INVALID_DEDUCTION' });
-    }
-
+    const { description, reportId } = req.body ?? {};
     const targetId = Array.isArray(id) ? id[0] : id;
-    const user = await prisma.user.findUnique({ where: { id: targetId } });
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+
+    if (description !== undefined && typeof description !== 'string') {
+      return res.status(400).json({ error: 'description must be a string', code: 'INVALID_DESCRIPTION' });
+    }
+    if (reportId !== undefined && reportId !== null && typeof reportId !== 'string') {
+      return res.status(400).json({ error: 'reportId must be a string', code: 'INVALID_REPORT_ID' });
     }
 
-    const systemSettings = await prisma.systemSetting.findUnique({ where: { id: 'default_setting' } });
-    const suspensionDurationHours = systemSettings?.suspensionDurationHours ?? 24;
+    const activeSchoolYearId = await getActiveSchoolYearId();
+    const actor = req as AuthenticatedRequest;
+    const offenseDescription =
+      (typeof description === 'string' ? description.trim() : '') || 'Violation of waste management rules';
+    const linkedReportId = typeof reportId === 'string' && reportId.trim() ? reportId.trim() : null;
+    const offensePolicy = await loadOffensePolicy();
 
-    let offenseData: any = {
-      userId: targetId,
-      description: description || 'Violation of waste management rules',
-      severity: sev as any,
-      schoolYearId: await getActiveSchoolYearId(),
-    };
+    const result = await withSerializableRetry(() =>
+      prisma.$transaction(
+        async (tx) => {
+          const user = await tx.user.findUnique({ where: { id: targetId } });
+          if (!user) {
+            throw Object.assign(new Error('User not found'), { status: 404, code: 'USER_NOT_FOUND' });
+          }
 
-    let pointsDeducted = 0;
-    let warningsCount = user.warningsCount;
+          const settings = await tx.systemSetting.findUnique({ where: { id: 'default_setting' } });
+          const { level: offenseLevel, tier } = tierForOffenseCount(offensePolicy, user.warningsCount);
+          const effectiveSeverity = tier.action;
 
-    if (sev === 'WARNING') {
-      // WARNING: log offense, increment warningsCount only
-      warningsCount = user.warningsCount + 1;
-      await prisma.user.update({ where: { id: targetId }, data: { warningsCount: { increment: 1 } } });
+          let updatedUser = user;
+          let pointsDeducted = 0;
+          let appliedSuspensionHours: number | null = null;
+          let suspendedUntil: Date | null = null;
 
-    } else if (sev === 'DEDUCT') {
-      // DEDUCT: log offense, increment warningsCount, deduct points
-      warningsCount = user.warningsCount + 1;
-      const updatedUser = await prisma.user.update({ where: { id: targetId }, data: { warningsCount: { increment: 1 } } });
+          if (effectiveSeverity === 'WARNING') {
+            updatedUser = await tx.user.update({
+              where: { id: targetId },
+              data: { warningsCount: { increment: 1 } },
+            });
+          } else if (effectiveSeverity === 'DEDUCT') {
+            pointsDeducted = clampDeduction(
+              tier.points,
+              user.points,
+              settings?.warningAutoDeductAmount ?? 10
+            );
 
-      const autoDeductAmount = systemSettings?.warningAutoDeductAmount ?? 10;
-      const warningThreshold = systemSettings?.warningThreshold ?? 3;
-      const pointsToDeduct = deductPoints || (updatedUser.warningsCount >= warningThreshold ? autoDeductAmount : 0);
+            updatedUser = await tx.user.update({
+              where: { id: targetId },
+              data: {
+                warningsCount: { increment: 1 },
+                ...(pointsDeducted > 0 ? { points: { decrement: pointsDeducted } } : {}),
+              },
+            });
 
-      if (pointsToDeduct > 0) {
-        const actualDeduction = Math.min(pointsToDeduct, updatedUser.points);
-        if (actualDeduction > 0) {
-          await prisma.user.update({ where: { id: targetId }, data: { points: { decrement: actualDeduction } } });
-          await prisma.pointHistory.create({
+            if (pointsDeducted > 0) {
+              await tx.pointHistory.create({
+                data: {
+                  userId: targetId,
+                  amount: -pointsDeducted,
+                  reason: `Offense penalty: ${offenseDescription}`,
+                  schoolYearId: activeSchoolYearId,
+                },
+              });
+            }
+          } else {
+            appliedSuspensionHours = clampSuspensionHours(
+              tier.hours,
+              settings?.suspensionDurationHours ?? 24
+            );
+            suspendedUntil = new Date(Date.now() + appliedSuspensionHours * 60 * 60 * 1000);
+
+            updatedUser = await tx.user.update({
+              where: { id: targetId },
+              data: {
+                warningsCount: { increment: 1 },
+                accountStatus: 'SUSPENDED',
+                suspendedUntil,
+              },
+            });
+
+            await tx.userSession.deleteMany({ where: { userId: targetId } });
+          }
+
+          const offense = await tx.offense.create({
             data: {
               userId: targetId,
-              amount: -actualDeduction,
-              reason: `Offense penalty: ${description || 'DEDUCT'}${updatedUser.warningsCount >= warningThreshold ? ` (${warningThreshold}-strike rule)` : ''}`,
-              schoolYearId: await getActiveSchoolYearId(),
+              description: offenseDescription,
+              severity: effectiveSeverity as any,
+              schoolYearId: activeSchoolYearId,
+              ...(suspendedUntil ? { expiresAt: suspendedUntil } : {}),
             },
           });
-          pointsDeducted = actualDeduction;
-        }
-      }
 
-    } else if (sev === 'SUSPENSION') {
-      // SUSPENSION: log offense with expiresAt, suspend account for X hours
-      const suspendedUntil = new Date(Date.now() + suspensionDurationHours * 60 * 60 * 1000);
-      offenseData.expiresAt = suspendedUntil;
-      warningsCount = user.warningsCount + 1;
+          await tx.auditLog.create({
+            data: {
+              actorName: actor.userName || 'Admin',
+              actorRole: actor.userRole || 'ADMIN',
+              actionType: 'OFFENSE_ISSUED',
+              details:
+                `target=${user.name}; offense=${offenseLevel}; severity=${effectiveSeverity}; ` +
+                `points=${pointsDeducted}; hours=${appliedSuspensionHours ?? 0}; ` +
+                `report=${linkedReportId ?? 'none'}; ${offenseDescription}`,
+              schoolYearId: activeSchoolYearId,
+            },
+          });
 
-      await prisma.user.update({
-        where: { id: targetId },
-        data: {
-          warningsCount: { increment: 1 },
-          accountStatus: 'SUSPENDED',
-          suspendedUntil,
+          return {
+            offense,
+            updatedUser,
+            effectiveSeverity,
+            offenseLevel,
+            pointsDeducted,
+            appliedSuspensionHours,
+          };
         },
-      });
+        { isolationLevel: 'Serializable' }
+      )
+    );
 
-      // Invalidate all sessions for this user
-      await prisma.userSession.deleteMany({ where: { userId: targetId } });
-    }
-
-    const offense = await prisma.offense.create({ data: offenseData });
+    const {
+      offense,
+      updatedUser,
+      effectiveSeverity,
+      offenseLevel,
+      pointsDeducted,
+      appliedSuspensionHours,
+    } = result;
+    const warningsCount = updatedUser.warningsCount;
 
     return res.json({
-      message: sev === 'SUSPENSION'
-        ? `Account suspended for ${suspensionDurationHours} hours`
-        : sev === 'DEDUCT'
-          ? `${pointsDeducted} points deducted`
-          : 'Warning issued',
-      offense,
+      message:
+        effectiveSeverity === 'SUSPENSION'
+          ? `Account suspended for ${appliedSuspensionHours} hours`
+          : effectiveSeverity === 'DEDUCT'
+            ? pointsDeducted > 0
+              ? `${pointsDeducted} points deducted`
+              : 'Offense recorded (no points deducted)'
+            : 'Warning issued',
+      offense: {
+        ...offense,
+        pointsDeducted,
+        suspensionHours: appliedSuspensionHours,
+        issuedByName: actor.userName || 'Admin',
+        reportId: linkedReportId,
+      },
+      user: {
+        id: updatedUser.id,
+        name: updatedUser.name,
+        points: updatedUser.points,
+        warningsCount: updatedUser.warningsCount,
+        accountStatus: updatedUser.accountStatus,
+        suspendedUntil: updatedUser.suspendedUntil,
+      },
       warningsCount,
+      offenseLevel,
       pointsDeducted,
+      suspensionHours: appliedSuspensionHours,
     });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.status) {
+      return res.status(error.status).json({ error: error.message, code: error.code });
+    }
     console.error('Warn user error:', error);
     return res.status(500).json({ error: 'Failed to issue warning' });
   }

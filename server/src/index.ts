@@ -1,7 +1,10 @@
 import { validateEnv } from './config/env.js';
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import crypto from 'crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import authRoutes from './routes/auth.routes.js';
 import userRoutes from './routes/user.routes.js';
 import reportRoutes from './routes/report.routes.js';
@@ -18,19 +21,25 @@ import atlasRoutes from './routes/atlas.routes.js';
 import walkInRoutes from './routes/walk-in.routes.js';
 import rewardRoutes from './routes/reward.routes.js';
 import dataSeedRoutes from './routes/data-seed.routes.js';
+import offensePolicyRoutes from './routes/offense-policy.routes.js';
 import { rescheduleSync, stopScheduledSync } from './services/sync-scheduler.service.js';
 import { rescheduleBinReset, stopScheduledBinReset } from './services/bin-reset.service.js';
 import { rescheduleAtlasSync, stopScheduledAtlasSync } from './services/atlas-sync-scheduler.service.js';
 import { startBrandingSyncScheduler, stopBrandingSyncScheduler } from './services/branding-sync-scheduler.service.js';
 import { UPLOADS_DIR } from './services/enrollpro-branding.service.js';
 import { prisma } from './lib/prisma.js';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 
 // Fail fast: never boot with a missing or insecure JWT secret.
 validateEnv();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const frontendDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist');
+const serveFrontend =
+  process.env.SERVE_FRONTEND !== 'false' &&
+  (process.env.SERVE_FRONTEND === 'true' ||
+    (process.env.NODE_ENV === 'production' && existsSync(path.join(frontendDir, 'index.html'))));
 
 // When the API sits behind a reverse proxy (Tailscale Serve, nginx, a cloud
 // load balancer), Express must trust that proxy so it reads the real client IP
@@ -81,12 +90,25 @@ app.use(
     credentials: false,
   })
 );
+app.use(
+  compression({
+    threshold: 1024,
+    filter: (req, res) => {
+      if (req.path === '/api/settings/public/stream') return false;
+      const cacheControl = res.getHeader('Cache-Control');
+      if (typeof cacheControl === 'string' && cacheControl.includes('no-transform')) {
+        return false;
+      }
+      return compression.filter(req, res);
+    },
+  })
+);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // Synced tenant assets (EnrollPro logo) are served from SORT's own origin.
 mkdirSync(UPLOADS_DIR, { recursive: true });
-app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '1h' }));
+app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '30d', immutable: true }));
 
 // Health Check Endpoint
 app.get('/health', (_req, res) => {
@@ -142,6 +164,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/bins', binRoutes);
 app.use('/api/settings', settingsRoutes);
+app.use('/api/offense-policy', offensePolicyRoutes);
 app.use('/api/market', marketRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/school-years', schoolYearRoutes);
@@ -153,6 +176,49 @@ app.use('/api/atlas', atlasRoutes);
 app.use('/api/walk-ins', walkInRoutes);
 app.use('/api/rewards', rewardRoutes);
 app.use('/api/data-seed', dataSeedRoutes);
+
+// Production frontend delivery. Disabled in development unless explicitly
+// requested, so the Vite dev server remains the only frontend on 5174.
+if (serveFrontend) {
+  console.log(`[Server] Serving frontend from ${frontendDir}`);
+
+  app.use(
+    express.static(frontendDir, {
+      index: false,
+      setHeaders(res, filePath) {
+        if (
+          filePath.endsWith(`${path.sep}index.html`) ||
+          filePath.endsWith(`${path.sep}sw.js`) ||
+          filePath.endsWith('.map')
+        ) {
+          res.setHeader('Cache-Control', 'no-cache');
+          return;
+        }
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          return;
+        }
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+      },
+    })
+  );
+
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || !req.accepts('html')) return next();
+    if (
+      req.path.startsWith('/api') ||
+      req.path.startsWith('/uploads') ||
+      req.path.startsWith('/health')
+    ) {
+      return next();
+    }
+    if (path.extname(req.path)) return next();
+    res.setHeader('Cache-Control', 'no-cache');
+    res.sendFile(path.join(frontendDir, 'index.html'));
+  });
+} else {
+  console.log('[Server] Frontend static serving disabled');
+}
 
 // Global Error Handler — log the full error, never leak internals to clients
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

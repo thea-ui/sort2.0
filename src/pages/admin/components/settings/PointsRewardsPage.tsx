@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Award, Coins, Target } from 'lucide-react';
+import { AlertOctagon, Award, Coins, Target } from 'lucide-react';
 import { SystemSettings } from '../../../../types';
 import { PageHeader } from '../../../../components/layout/PageHeader';
 import { SettingsSectionTabs, SettingsSection } from './SettingsSectionTabs';
 import { AdminPointsSystemTab } from './AdminPointsSystemTab';
 import { AdminCertificateTab } from './AdminCertificateTab';
 import { AdminChallengesTab } from './AdminChallengesTab';
+import { AdminOffensePolicyTab } from './AdminOffensePolicyTab';
 
 const SECTIONS: SettingsSection[] = [
   { id: 'points-system', label: 'Points System', icon: Coins },
+  { id: 'offenses', label: 'Offenses', icon: AlertOctagon },
   { id: 'certificates', label: 'Certificates', icon: Award },
   { id: 'challenges', label: 'Challenges', icon: Target },
 ];
@@ -38,6 +40,7 @@ export const PointsRewardsPage: React.FC<PointsRewardsPageProps> = ({
       />
       <SettingsSectionTabs sections={SECTIONS} active={section} onChange={setSection} />
       {section === 'points-system' && <AdminPointsSystemTab />}
+      {section === 'offenses' && <AdminOffensePolicyTab />}
       {section === 'certificates' && (
         <AdminCertificateTab settings={settings} updateSettings={updateSettings} />
       )}
