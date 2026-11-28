@@ -33,9 +33,13 @@ export const SchoolSettingsPage: React.FC<SchoolSettingsPageProps> = ({ initialS
       />
       <SettingsSectionTabs sections={SECTIONS} active={section} onChange={setSection} />
       {section === 'branding' && <AdminBrandingTab />}
-      {section === 'sync-integrations' && <AdminSyncSettingsTab />}
+      {section === 'sync-integrations' && (
+        <AdminSyncSettingsTab onOpenDataSeeder={() => setSection('data-seeder')} />
+      )}
       {section === 'academic-calendar' && <AdminAcademicCalendarTab />}
-      {section === 'data-seeder' && <AdminDataSeederTab />}
+      {section === 'data-seeder' && (
+        <AdminDataSeederTab onOpenSync={() => setSection('sync-integrations')} />
+      )}
     </div>
   );
 };

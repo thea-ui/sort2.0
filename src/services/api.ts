@@ -1,4 +1,4 @@
-import { User, Report, BinStatus, Challenge, AdminChallenge, VerifySingleResult, VerifyBatchResult, Certificate, TermStatus, IssueTermResult, AtlasMapPayload, WalkInStudentOption, WalkInTurnover, WalkInProgress, RecordWalkInInput, RecordWalkInResult, Reward, RewardClaim, ReportPdfPayload } from '../types';
+import { User, Report, BinStatus, Challenge, AdminChallenge, VerifySingleResult, VerifyBatchResult, Certificate, TermStatus, IssueTermResult, AtlasMapPayload, WalkInStudentOption, WalkInTurnover, WalkInProgress, RecordWalkInInput, RecordWalkInResult, Reward, RewardClaim, ReportPdfPayload, ServerNotification } from '../types';
 
 export type DataSeedVolume = 'LIGHT' | 'NORMAL' | 'HEAVY';
 export type DataSeedMode = 'SEED_EMPTY' | 'RESEED_YEAR';
@@ -28,20 +28,33 @@ export interface DataSeedStatus {
   isSeeding: boolean;
 }
 
-export interface DataSeedResult extends DataSeedCounts {
+export interface DataSeedResult {
   message?: string;
   schoolYearId: string;
   schoolYearLabel: string;
   mode: DataSeedMode;
   volume: DataSeedVolume;
+  reports: number;
   collectedReports: number;
   pointsAwarded: number;
   studentsCredited: number;
+  walkIns: number;
   walkInPoints: number;
   rewardClaims: number;
+  sales: number;
   salesRevenue: number;
+  assetRecords: number;
+  scrapItems: number;
+  scrapSales: number;
+  offenses: number;
   challengeCompletions: number;
   durationMs: number;
+}
+
+export interface UserPhotoItem {
+  userId: string;
+  signedUrl: string | null;
+  expiresAt: string | null;
 }
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL as string) || '/api';
@@ -201,8 +214,24 @@ export const apiService = {
     return fetchAPI('/users/leaderboard');
   },
 
+  // EnrollPro Companion Media Photo API (SORT proxies the integration key)
+  getMyPhoto: async (): Promise<{ signedUrl: string; expiresAt: string | null }> => {
+    return fetchAPI('/media/me/photo');
+  },
+
+  getUserPhotos: async (userIds: string[]): Promise<{ items: UserPhotoItem[] }> => {
+    return fetchAPI('/media/users/photos', {
+      method: 'POST',
+      body: JSON.stringify({ userIds }),
+    });
+  },
+
   getOffensePolicy: async (): Promise<any> => {
     return fetchAPI('/offense-policy');
+  },
+
+  getMyOffenses: async (): Promise<any[]> => {
+    return fetchAPI('/users/me/offenses');
   },
 
   updateOffensePolicy: async (policy: unknown): Promise<any> => {
@@ -290,12 +319,37 @@ export const apiService = {
   },
 
   verifyReportsBatch: async (
-    reportIds: string[]
+    reportIds: string[],
+    options?: { silentNotifications?: boolean }
   ): Promise<VerifyBatchResult> => {
     return fetchAPI('/reports/verify-batch', {
       method: 'POST',
-      body: JSON.stringify({ reportIds }),
+      body: JSON.stringify({ reportIds, ...(options?.silentNotifications ? { silentNotifications: true } : {}) }),
     });
+  },
+
+  // Notifications API — every row returned is scoped to the caller.
+  getNotifications: async (options?: {
+    limit?: number;
+    unreadOnly?: boolean;
+  }): Promise<{ notifications: ServerNotification[]; unreadCount: number }> => {
+    const params = new URLSearchParams();
+    if (options?.limit) params.set('limit', String(options.limit));
+    if (options?.unreadOnly) params.set('unreadOnly', 'true');
+    const query = params.toString();
+    return fetchAPI(`/notifications${query ? `?${query}` : ''}`);
+  },
+
+  markNotificationRead: async (id: string): Promise<{ ok: boolean }> => {
+    return fetchAPI(`/notifications/${id}/read`, { method: 'POST' });
+  },
+
+  markAllNotificationsRead: async (): Promise<{ updated: number }> => {
+    return fetchAPI('/notifications/read-all', { method: 'POST' });
+  },
+
+  deleteNotification: async (id: string): Promise<{ ok: boolean }> => {
+    return fetchAPI(`/notifications/${id}`, { method: 'DELETE' });
   },
 
   // Waste Bins API

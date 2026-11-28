@@ -24,7 +24,10 @@ export const MonthlyVolumeChart: React.FC<MonthlyVolumeChartProps> = ({
   monthlyData,
   totalCollectedKg,
   collectedCount,
-}) => (
+}) => {
+  const maxMonthlyWeight = Math.max(...monthlyData.map((month) => month.weight), 1);
+
+  return (
   <div className="lg:col-span-7 bg-white/90 backdrop-blur-md border border-white/80 rounded-3xl p-6 shadow-sm space-y-4">
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
       <div className="flex items-center gap-2.5">
@@ -54,7 +57,7 @@ export const MonthlyVolumeChart: React.FC<MonthlyVolumeChartProps> = ({
     {/* Bar Chart */}
     <div className="h-52 flex items-end justify-between gap-3 pt-8 pb-2 border-b border-[var(--primary)]/10">
       {monthlyData.map((m, idx) => {
-        const heightPct = Math.min(100, Math.round((m.weight / 250) * 100));
+        const heightPct = Math.min(100, Math.round((m.weight / maxMonthlyWeight) * 100));
         const hasData = m.weight > 0;
         return (
           <div key={m.month} className="flex-1 flex flex-col items-center gap-2 group relative">
@@ -90,4 +93,5 @@ export const MonthlyVolumeChart: React.FC<MonthlyVolumeChartProps> = ({
       </span>
     </div>
   </div>
-);
+  );
+};

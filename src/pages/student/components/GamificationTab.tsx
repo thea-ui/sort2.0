@@ -13,6 +13,7 @@ import { CertificateVault } from './CertificateVault';
 import { WalkInActivityCard } from './WalkInActivityCard';
 import { RewardLadderCard } from './RewardLadderCard';
 import { StudentPageHeader, studentPage } from './ui/StudentPrimitives';
+import { UserAvatar } from '../../../components/common/UserAvatar';
 
 interface GamificationTabProps {
   currentUser: User;
@@ -153,7 +154,6 @@ export const GamificationTab: React.FC<GamificationTabProps> = ({
         ) : (
           filteredEntries.slice(0, 10).map((user) => {
             const isUser = user.isCurrentUser;
-            const initial = user.studentName.charAt(0).toUpperCase();
 
             return (
               <div
@@ -177,11 +177,13 @@ export const GamificationTab: React.FC<GamificationTabProps> = ({
                     )}
                   </div>
 
-                  <div className={`h-9 w-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                    isUser ? 'bg-[var(--accent)] text-white' : 'bg-[var(--accent)]/20 text-[var(--accent)]'
-                  }`}>
-                    {initial}
-                  </div>
+                  <UserAvatar
+                    userId={user.studentId}
+                    name={user.studentName}
+                    className={`h-9 w-9 font-bold text-xs ${
+                      isUser ? 'bg-[var(--accent)] text-white' : 'bg-[var(--accent)]/20 text-[var(--accent)]'
+                    }`}
+                  />
 
                   <div className="min-w-0">
                     <h4 className={`line-clamp-2 text-[12.5px] font-bold leading-snug tracking-wide ${isUser ? 'text-[var(--accent)] font-extrabold' : 'text-[var(--text-strong)]'}`}>

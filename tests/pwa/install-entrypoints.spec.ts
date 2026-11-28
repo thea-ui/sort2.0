@@ -54,7 +54,7 @@ test.describe('install entry points', () => {
         await expect(cta).toHaveAttribute('aria-label', 'Install SORT app');
 
         const visibleInstallControls = page.locator(
-          '[data-testid="install-app-sidebar"]:visible, [data-testid="install-app-menu-item"]:visible, [data-testid="install-app-card"]:visible'
+          '[data-testid="install-app-sidebar"]:visible, [data-testid="install-app-menu-item"]:visible'
         );
         expect(await visibleInstallControls.count()).toBeLessThanOrEqual(1);
 
@@ -62,24 +62,14 @@ test.describe('install entry points', () => {
         expect(await page.evaluate(() => (window as any).__pwaPromptCalled === true)).toBe(true);
         await expect(cta).toHaveCount(0);
       } else if (isStudentShell(role)) {
-        const card = page.getByTestId('install-app-card');
-        await expect(card).toBeVisible();
-
-        // The profile-menu row appears only after the card is dismissed, so
-        // there is never more than one visible install control.
-        await page.getByRole('button', { name: 'Open profile menu' }).click();
-        await expect(page.getByTestId('install-app-menu-item')).toHaveCount(0);
-        await page.getByRole('button', { name: 'Open profile menu' }).click();
-
-        await card.getByRole('button', { name: 'Dismiss install suggestion' }).click();
-        await expect(card).toHaveCount(0);
-
+        // The mobile install entry point lives in the profile menu; the old
+        // Home install card was removed so the PWA never duplicates it.
         await openMobileEntryPoint(page, role);
         const menuItem = page.getByTestId('install-app-menu-item');
         await expect(menuItem).toBeVisible();
 
         const visibleInstallControls = page.locator(
-          '[data-testid="install-app-sidebar"]:visible, [data-testid="install-app-menu-item"]:visible, [data-testid="install-app-card"]:visible'
+          '[data-testid="install-app-sidebar"]:visible, [data-testid="install-app-menu-item"]:visible'
         );
         expect(await visibleInstallControls.count()).toBeLessThanOrEqual(1);
 
@@ -87,7 +77,6 @@ test.describe('install entry points', () => {
         expect(await page.evaluate(() => (window as any).__pwaPromptCalled === true)).toBe(true);
         await expect(menuItem).toHaveCount(0);
       } else {
-        await expect(page.getByTestId('install-app-card')).toHaveCount(0);
         await openMobileEntryPoint(page, role);
         const menuItem = page.getByTestId('mobile-nav-sheet').getByTestId('install-app-menu-item');
         await expect(menuItem).toBeVisible();
@@ -124,7 +113,6 @@ test.describe('install entry points', () => {
 
       await expect(page.getByTestId('install-app-sidebar')).toHaveCount(0);
       await expect(page.getByTestId('install-app-menu-item')).toHaveCount(0);
-      await expect(page.getByTestId('install-app-card')).toHaveCount(0);
 
       collector.assertClean(`${role} standalone mode`);
     });
@@ -142,9 +130,8 @@ test.describe('install entry points', () => {
       await expect(page.getByRole('main')).toBeVisible();
 
       if (isStudentShell(role)) {
-        const card = page.getByTestId('install-app-card');
-        await expect(card).toBeVisible();
-        await card.getByRole('button', { name: 'Install app' }).click();
+        await openMobileEntryPoint(page, role);
+        await page.getByTestId('install-app-menu-item').click();
       } else {
         await openMobileEntryPoint(page, role);
         await page.getByTestId('mobile-nav-sheet').getByTestId('install-app-menu-item').click();

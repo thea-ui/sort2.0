@@ -15,8 +15,9 @@ import {
   Maximize2,
   Send,
 } from 'lucide-react';
-import { Report } from '../../../types';
+import { Report, User as UserType } from '../../../types';
 import { cleanReportTitle, cleanLocationName } from '../../../utils/reportUtils';
+import { hasFacultyReporter } from '../../../utils/reportQueueUtils';
 import { PhotoLightbox } from '../../../components/common/PhotoLightbox';
 import { ModalPortal } from '../../../components/common/ModalPortal';
 import { ReportLocationMiniMap } from '../../../components/map/ReportLocationMiniMap';
@@ -24,6 +25,7 @@ import { useReportPhoto } from '../../../hooks/useReportPhoto';
 
 interface AdminReportDetailModalProps {
   report: Report;
+  users: UserType[];
   onClose: () => void;
   onVerify: (report: Report) => void;
   onReject: (report: Report) => void;
@@ -32,6 +34,7 @@ interface AdminReportDetailModalProps {
 
 export const AdminReportDetailModal: React.FC<AdminReportDetailModalProps> = ({
   report,
+  users,
   onClose,
   onVerify,
   onReject,
@@ -52,11 +55,7 @@ export const AdminReportDetailModal: React.FC<AdminReportDetailModalProps> = ({
       !report.description.toLowerCase().includes('[location:')
     );
 
-  const isFacultyReporter = (
-    report.reporterRole === 'teacher' ||
-    report.reporterRole === 'admin' ||
-    report.reporterRole === 'mrf'
-  );
+  const isFacultyReporter = hasFacultyReporter(report, users);
 
   const formatTimestamp = (ts: string) => {
     if (!ts) return 'Just now';
@@ -321,7 +320,7 @@ export const AdminReportDetailModal: React.FC<AdminReportDetailModalProps> = ({
                 onClick={() => onReject(report)}
                 className="py-3 px-4 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <AlertOctagon size={15} /> Mark Fake / Warning
+                <AlertOctagon size={15} /> {isFacultyReporter ? 'Dismiss Report' : 'Mark Fake / Warning'}
               </button>
             </>
           ) : report.status === 'PENDING' ? (

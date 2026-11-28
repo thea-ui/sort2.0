@@ -4,11 +4,33 @@
  * All formatters are null-safe and return an em-dash for invalid input.
  */
 
-function toDate(input: string | number | Date | null | undefined): Date | null {
+/**
+ * Parses every timestamp shape SORT writes. Server rows are ISO strings, while
+ * locally created reports use the legacy `YYYY-MM-DD HH:mm` form, which Safari
+ * rejects via `new Date(string)`. Parse that form explicitly as local time.
+ */
+export function parseDateInput(input: string | number | Date | null | undefined): Date | null {
   if (input === null || input === undefined || input === '') return null;
-  const date = input instanceof Date ? input : new Date(input);
+  if (input instanceof Date) return Number.isNaN(input.getTime()) ? null : input;
+  if (typeof input === 'string') {
+    const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(input.trim());
+    if (match) {
+      const date = new Date(
+        Number(match[1]),
+        Number(match[2]) - 1,
+        Number(match[3]),
+        Number(match[4]),
+        Number(match[5]),
+        Number(match[6] ?? 0)
+      );
+      return Number.isNaN(date.getTime()) ? null : date;
+    }
+  }
+  const date = new Date(input);
   return Number.isNaN(date.getTime()) ? null : date;
 }
+
+const toDate = parseDateInput;
 
 export function formatDateTime(input: string | number | Date | null | undefined): string {
   const date = toDate(input);
@@ -53,6 +75,36 @@ export function formatTime(input: string | number | Date | null | undefined): st
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+/**
+ * Compact feed timestamp: "Just now", "12m ago", "3h ago", "Yesterday",
+ * "4d ago", then a short date. Future or unparseable input degrades safely.
+ */
+export function formatRelativeTime(
+  input: string | number | Date | null | undefined,
+  now: Date = new Date()
+): string {
+  const date = toDate(input);
+  if (!date) return '—';
+
+  const diffMs = now.getTime() - date.getTime();
+  if (diffMs <= 0) return 'Just now';
+
+  const minutes = Math.floor(diffMs / 60_000);
+  if (minutes < 1) return 'Just now';
+  if (minutes < 60) return `${minutes}m ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfDate = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const dayDiff = Math.round((startOfToday.getTime() - startOfDate.getTime()) / 86_400_000);
+  if (dayDiff === 1) return 'Yesterday';
+  if (dayDiff > 1 && dayDiff < 7) return `${dayDiff}d ago`;
+
+  return formatShortDate(date);
 }
 
 /** Local YYYY-MM-DD key (safe for day comparisons; no UTC shift). */

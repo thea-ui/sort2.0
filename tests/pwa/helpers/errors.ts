@@ -13,6 +13,9 @@ const IGNORED_CONSOLE = [
 
 const IGNORED_REQUEST_FAILURES = [
   '/api/settings/public/stream',
+  // EnrollPro portraits are optional and may 404/ORB-block for accounts
+  // without an uploaded file; UserAvatar falls back to initials.
+  '/api/v1/media/file/',
 ];
 
 /**

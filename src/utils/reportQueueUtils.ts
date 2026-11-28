@@ -1,4 +1,4 @@
-import { Report } from '../types';
+import { Report, User } from '../types';
 import { getReportTimestampMs } from './reportUtils';
 import { suggestSeverity, type OffenseSeverity } from './offensePolicy';
 
@@ -67,6 +67,23 @@ export function isAssetReport(
   if (report.reportType === 'ASSET') return true;
   const desc = (report.description || '').toUpperCase();
   return ASSET_PILLARS.some((pillar) => desc.includes(pillar));
+}
+
+/**
+ * Faculty (teacher/admin/MRF) reports never accrue offenses: the offense
+ * ladder deducts points and suspends accounts, which only applies to the
+ * student reporter economy. Legacy rows without `reporterRole` fall back to
+ * the users directory; unknown reporters keep student treatment.
+ */
+export function hasFacultyReporter(
+  report: Partial<Pick<Report, 'reporterRole' | 'reporterId'>>,
+  users: Pick<User, 'id' | 'role'>[] = [],
+): boolean {
+  if (report.reporterRole) {
+    return report.reporterRole.toLowerCase() !== 'student';
+  }
+  const reporter = users.find((user) => user.id === report.reporterId);
+  return reporter ? String(reporter.role).toUpperCase() !== 'STUDENT' : false;
 }
 
 /**

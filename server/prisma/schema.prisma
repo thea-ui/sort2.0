@@ -97,6 +97,18 @@ enum RewardClaimStatus {
   CANCELLED
 }
 
+enum NotificationType {
+  REPORT_SUBMITTED
+  REPORT_VERIFIED
+  REPORT_DISPATCHED
+  REPORT_COMPLETED
+  REPORT_DISMISSED
+  CAMPUS_NEWS
+  ACCOUNT_WARNING
+  REWARD_UNLOCKED
+  REWARD_RELEASED
+}
+
 model SchoolYear {
   id            String    @id @default(uuid())
   enrollproId   Int?      @unique @map("enrollpro_id")
@@ -180,6 +192,7 @@ model User {
   walkInsRecorded      WalkInTurnover[] @relation("WalkInRecorder")
   rewardClaims         RewardClaim[]
   rewardReleases       RewardClaim[]    @relation("RewardReleasedBy")
+  notifications        Notification[]
 
   @@index([enrollproId])
   @@index([syncSource])
@@ -264,6 +277,12 @@ model Offense {
   description  String
   severity     Severity @default(WARNING)
   expiresAt    DateTime? @map("expires_at")
+  // Report that triggered the offense (dismissed reports). Legacy rows are null.
+  reportId     String?  @map("report_id")
+  // Offense ladder level at issue time (1 = first offense).
+  offenseLevel Int?     @map("offense_level")
+  pointsDeducted Int    @default(0) @map("points_deducted")
+  suspensionHours Int?  @map("suspension_hours")
   schoolYearId String?  @map("school_year_id")
   schoolYear   SchoolYear? @relation(fields: [schoolYearId], references: [id], onDelete: SetNull)
   createdAt    DateTime @default(now()) @map("created_at")
@@ -271,6 +290,7 @@ model Offense {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([reportId])
   @@index([schoolYearId])
   @@map("offenses")
 }
@@ -669,6 +689,31 @@ model EnrollmentSyncLog {
 
   @@index([createdAt])
   @@map("enrollment_sync_logs")
+}
+
+/// Per-user notification feed. Rows are always addressed to one exact user
+/// (role-wide delivery is fanned out to the users holding that role at emit
+/// time), so read state and privacy are uniform across devices.
+model Notification {
+  id           String           @id @default(uuid())
+  userId       String           @map("user_id")
+  type         NotificationType
+  title        String
+  message      String
+  // Deep-link identifiers are plain strings (no FK): deleting the source row
+  // must never erase the recipient's alert history.
+  reportId     String?          @map("report_id")
+  claimId      String?          @map("claim_id")
+  campusNewsId String?          @map("campus_news_id")
+  schoolYearId String?          @map("school_year_id")
+  readAt       DateTime?        @map("read_at")
+  createdAt    DateTime         @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("notifications")
 }
 
 model AuditLog {

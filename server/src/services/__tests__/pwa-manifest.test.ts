@@ -5,6 +5,7 @@ import { toPublicBranding } from '../branding.service.js';
 import {
   buildFallbackPwaManifest,
   buildPwaManifest,
+  normalizePwaAppRole,
   resolveManifestThemeColor,
   DEFAULT_PWA_ICONS,
   PWA_DEFAULT_THEME_COLOR,
@@ -44,29 +45,63 @@ test('PWA manifest: tenant branding drives name, short name, and theme', () => {
   const manifest = buildPwaManifest(branding, TENANT_ICONS);
 
   assert.equal(manifest.name, 'Bagong Silang National High School');
-  assert.equal(manifest.short_name, 'BSNHS');
+  assert.equal(manifest.short_name, 'SORT');
   assert.equal(manifest.theme_color, '#0b5d4b');
   assert.equal(manifest.icons[0].src, TENANT_ICONS.icon192);
   assert.equal(manifest.icons[2].purpose, 'maskable');
 });
 
-test('PWA manifest: long tenant names are clamped to stable manifest limits', () => {
-  const branding = toPublicBranding({
-    schoolName: 'A'.repeat(120),
-    schoolAcronym: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
-  });
-  const manifest = buildPwaManifest(branding);
+test('PWA manifest: admin and MRF install as separate app identities', () => {
+  const admin = buildPwaManifest(null, null, 'admin');
+  assert.equal(admin.id, '/admin');
+  assert.equal(admin.start_url, '/admin');
+  assert.equal(admin.name, 'S.O.R.T. - ADMIN');
+  assert.equal(admin.short_name, 'SORT - ADMIN');
+  assert.equal(admin.scope, '/');
 
-  assert.equal(manifest.name.length, 60);
-  assert.equal(manifest.short_name.length, 12);
+  const mrf = buildPwaManifest(null, null, 'mrf');
+  assert.equal(mrf.id, '/mrf');
+  assert.equal(mrf.start_url, '/mrf');
+  assert.equal(mrf.name, 'S.O.R.T. - MRF');
+  assert.equal(mrf.short_name, 'SORT - MRF');
+  assert.equal(mrf.scope, '/');
+
+  assert.notEqual(admin.id, buildPwaManifest(null).id);
+  assert.notEqual(mrf.start_url, buildPwaManifest(null).start_url);
 });
 
-test('PWA manifest: short name falls back to school initials without an acronym', () => {
-  const branding = toPublicBranding({ schoolName: 'Hinigaran National High School' });
-  assert.equal(buildPwaManifest(branding).short_name, 'HNHS');
+test('PWA manifest: role suffix keeps tenant school name and icon identity', () => {
+  const branding = toPublicBranding({
+    schoolName: 'Bagong Silang National High School',
+    schoolAcronym: 'BSNHS',
+    primaryColor: '#0B5D4B',
+  });
 
-  const single = toPublicBranding({ schoolName: 'Montessori' });
-  assert.equal(buildPwaManifest(single).short_name, 'MON');
+  const admin = buildPwaManifest(branding, TENANT_ICONS, 'admin');
+  assert.equal(admin.name, 'Bagong Silang National High School - ADMIN');
+  assert.equal(admin.short_name, 'SORT - ADMIN');
+  assert.equal(admin.theme_color, '#0b5d4b');
+  assert.deepEqual(admin.icons, buildPwaManifest(branding, TENANT_ICONS).icons);
+});
+
+test('PWA manifest: role suffix survives tenant name clamping', () => {
+  const branding = toPublicBranding({ schoolName: 'A'.repeat(120) });
+
+  const admin = buildPwaManifest(branding, null, 'admin');
+  assert.equal(admin.name.length, 60);
+  assert.ok(admin.name.endsWith(' - ADMIN'));
+
+  const mrf = buildPwaManifest(branding, null, 'mrf');
+  assert.equal(mrf.name.length, 60);
+  assert.ok(mrf.name.endsWith(' - MRF'));
+});
+
+test('PWA manifest: unknown role values degrade to the portal app', () => {
+  assert.equal(normalizePwaAppRole(undefined), 'portal');
+  assert.equal(normalizePwaAppRole(''), 'portal');
+  assert.equal(normalizePwaAppRole('student'), 'portal');
+  assert.equal(normalizePwaAppRole(' ADMIN '), 'admin');
+  assert.equal(normalizePwaAppRole('Mrf'), 'mrf');
 });
 
 test('PWA manifest: light brand colors fall back to the readable dark theme color', () => {
@@ -97,4 +132,6 @@ test('PWA manifest: tenant identity fields never leak into the public manifest',
 
 test('PWA manifest: fallback builder matches the default installable manifest', () => {
   assert.deepEqual(buildFallbackPwaManifest(), buildPwaManifest(null));
+  assert.deepEqual(buildFallbackPwaManifest('admin'), buildPwaManifest(null, null, 'admin'));
+  assert.deepEqual(buildFallbackPwaManifest('mrf'), buildPwaManifest(null, null, 'mrf'));
 });

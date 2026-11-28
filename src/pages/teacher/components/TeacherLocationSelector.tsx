@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { Fragment } from 'react';
 import { Search, MapPin, Compass, Trash2, X, Target, Map as MapIcon, Tag, Check, XCircle, Info, Clock, AlertTriangle } from 'lucide-react';
 import { BinSlot, CAT_META, groupStations, type StationCluster, type BinCategory } from './teacherReportData';
 import { CampusMapFrame } from '../../../components/map/CampusMapFrame';
+import { MapPinPopover } from '../../../components/map/MapPinPopover';
 
 interface TeacherLocationSelectorProps {
   isWasteCategory: boolean;
@@ -179,53 +180,48 @@ export const TeacherLocationSelector: React.FC<TeacherLocationSelectorProps> = (
                 const isSel = selectedLocation === station.locationName;
                 const isPopoverOpen = activePopoverStation === station.locationName;
                 const hasReportedFull = station.slots.some((s: any) => s.statusState === 'REPORTED_FULL' || s.statusState === 'DISPATCHED');
-
-                // Popovers hold up to 4 streams (~170px tall): only open below
-                // the pin when the pin is in the top 40% of the map.
-                const isNearTopEdge = pctY < 40;
-                const isNearLeftEdge = pctX < 25;
-                const isNearRightEdge = pctX > 75;
-
-                const verticalPosClass = isNearTopEdge ? 'top-12' : 'bottom-12';
-                const horizontalPosClass = isNearLeftEdge
-                  ? 'left-0 translate-x-0'
-                  : isNearRightEdge
-                  ? 'right-0 translate-x-0'
-                  : 'left-1/2 -translate-x-1/2';
-
                 const visiblePopoverSlots = station.slots.filter((s: any) => s.statusState !== 'NO_BIN');
+
                 return (
-                  <div key={station.locationName} style={{ left: `${pctX}%`, top: `${pctY}%` }} className="absolute">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleSelectStation(station);
-                        setActivePopoverStation(isPopoverOpen ? null : station.locationName);
-                      }}
-                      className={`relative -translate-x-1/2 -translate-y-1/2 h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer shadow-md border-2 ${
-                        isSel
-                          ? 'bg-[var(--accent)] text-white border-white scale-110 ring-4 ring-[var(--accent)]/30 z-20'
-                          : hasReportedFull
-                          ? 'bg-[#FF5722] text-white border-white hover:scale-105'
-                          : 'bg-white text-[var(--text-strong)] border-gray-200 hover:border-[var(--accent)] hover:scale-105'
-                      }`}
-                      title={`${station.locationName} (${visiblePopoverSlots.length} Streams)`}
-                    >
-                      <Trash2 size={18} />
-                      {hasReportedFull && (
-                        <span className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-[#FF5722] border-2 border-white animate-pulse shadow-xs" title="Station has bin pending pick up" />
-                      )}
-                    </button>
+                  <Fragment key={station.locationName}>
+                    <div style={{ left: `${pctX}%`, top: `${pctY}%` }} className="absolute">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleSelectStation(station);
+                          setActivePopoverStation(isPopoverOpen ? null : station.locationName);
+                        }}
+                        className={`relative -translate-x-1/2 -translate-y-1/2 h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer shadow-md border-2 ${
+                          isSel
+                            ? 'bg-[var(--accent)] text-white border-white scale-110 ring-4 ring-[var(--accent)]/30 z-20'
+                            : hasReportedFull
+                            ? 'bg-[#FF5722] text-white border-white hover:scale-105'
+                            : 'bg-white text-[var(--text-strong)] border-gray-200 hover:border-[var(--accent)] hover:scale-105'
+                        }`}
+                        title={`${station.locationName} (${visiblePopoverSlots.length} Streams)`}
+                      >
+                        <Trash2 size={18} />
+                        {hasReportedFull && (
+                          <span className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-[#FF5722] border-2 border-white animate-pulse shadow-xs" title="Station has bin pending pick up" />
+                        )}
+                      </button>
+                    </div>
 
                     {isPopoverOpen && (
-                      <div className={`absolute ${verticalPosClass} ${horizontalPosClass} z-40 min-w-[210px] bg-white/95 backdrop-blur-md rounded-2xl p-3 shadow-2xl border border-gray-200/90 animate-fade-in`}>
-                        <div className="flex items-center justify-between border-b border-gray-100 pb-2 mb-2">
-                          <div>
-                            <p className="text-[11px] font-extrabold text-[var(--text-strong)]">{station.locationName}</p>
+                      <MapPinPopover
+                        x={pctX}
+                        y={pctY}
+                        width={224}
+                        gap={28}
+                        className="min-w-0 bg-white/95 backdrop-blur-md rounded-2xl p-3 shadow-2xl border border-gray-200/90 animate-fade-in"
+                      >
+                        <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-2 mb-2">
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-extrabold text-[var(--text-strong)] truncate">{station.locationName}</p>
                             <p className="text-[9px] text-gray-400 font-medium">{visiblePopoverSlots.length} Waste Stream{visiblePopoverSlots.length !== 1 ? 's' : ''}</p>
                           </div>
-                          <button type="button" onClick={(e) => { e.stopPropagation(); setActivePopoverStation(null); }} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+                          <button type="button" onClick={(e) => { e.stopPropagation(); setActivePopoverStation(null); }} className="shrink-0 text-gray-400 hover:text-gray-600 cursor-pointer" aria-label={`Close ${station.locationName} details`}>
                             <X size={12} />
                           </button>
                         </div>
@@ -249,13 +245,13 @@ export const TeacherLocationSelector: React.FC<TeacherLocationSelectorProps> = (
                                     setActivePopoverStation(null);
                                   }
                                 }}
-                                className={`w-full flex items-center justify-between p-1.5 rounded-xl transition-all cursor-pointer text-left border ${
+                                className={`w-full flex items-center justify-between gap-2 p-1.5 rounded-xl transition-all cursor-pointer text-left border ${
                                   wasteCategory === slot.type
                                     ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40'
                                     : 'hover:bg-gray-50 border-transparent'
                                 }`}
                               >
-                                <div className="flex items-center gap-2 truncate">
+                                <div className="flex min-w-0 items-center gap-2 truncate">
                                   <div className={`h-5 w-5 rounded-lg text-white flex items-center justify-center shrink-0 ${!slot.isAvailable ? 'bg-gray-400' : meta.bg}`}>
                                     <Icon size={11} />
                                   </div>
@@ -282,9 +278,9 @@ export const TeacherLocationSelector: React.FC<TeacherLocationSelectorProps> = (
                             );
                           })}
                         </div>
-                      </div>
+                      </MapPinPopover>
                     )}
-                  </div>
+                  </Fragment>
                 );
               })}
 

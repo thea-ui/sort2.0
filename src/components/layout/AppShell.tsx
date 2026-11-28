@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, LogOut, PanelLeft } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { PixelGridBackground } from './PixelGridBackground';
+import { UserAvatar } from '../common/UserAvatar';
 
 // ─── Contract ─────────────────────────────────────────────────────────────────
 // Application shell for the Admin console and the MRF terminal: a 280px ↔ 70px
@@ -34,6 +35,7 @@ export interface ShellNavGroup {
 export type ShellRoleTone = 'emerald' | 'blue' | 'primary';
 
 export interface ShellUser {
+  userId?: string;
   name: string;
   roleLabel: string;
   roleTone?: ShellRoleTone;
@@ -70,11 +72,6 @@ const ROLE_TONES: Record<Exclude<ShellRoleTone, 'primary'>, string> = {
 
 function cx(...parts: Array<string | false | null | undefined>) {
   return parts.filter(Boolean).join(' ');
-}
-
-function initials(name: string) {
-  const first = name.trim().charAt(0);
-  return first ? first.toUpperCase() : '?';
 }
 
 // ─── Brand tile ───────────────────────────────────────────────────────────────
@@ -355,13 +352,16 @@ export const ShellNavFooter: React.FC<ShellNavFooterProps> = ({
         collapsed ? 'justify-center' : 'w-full',
       )}
     >
-      <div className="w-9 h-9 flex flex-shrink-0 items-center justify-center">
-        <div
-          className="w-9 h-9 rounded-full border border-white shadow-sm transition-transform duration-200 flex items-center justify-center bg-slate-100 text-slate-700 font-bold text-xs uppercase"
-          style={{ transform: collapsed ? 'scale(0.9)' : 'scale(1)' }}
-        >
-          {initials(user.name)}
-        </div>
+      <div
+        className="w-9 h-9 flex flex-shrink-0 items-center justify-center transition-transform duration-200"
+        style={{ transform: collapsed ? 'scale(0.9)' : 'scale(1)' }}
+      >
+        <UserAvatar
+          userId={user.userId}
+          name={user.name}
+          self
+          className="h-9 w-9 border border-white bg-slate-100 text-slate-700 font-bold text-xs uppercase shadow-sm"
+        />
       </div>
       <div
         className={cx(
@@ -553,9 +553,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                     {user.roleLabel}
                   </span>
                 </div>
-                <div className="w-9 h-9 rounded-full ring-2 ring-slate-100 ring-offset-2 flex items-center justify-center bg-slate-200 text-slate-700 text-sm font-bold">
-                  {initials(user.name)}
-                </div>
+                <UserAvatar
+                  userId={user.userId}
+                  name={user.name}
+                  self
+                  className="h-9 w-9 bg-slate-200 text-slate-700 text-sm font-bold ring-2 ring-slate-100 ring-offset-2"
+                />
               </div>
             </div>
           </div>

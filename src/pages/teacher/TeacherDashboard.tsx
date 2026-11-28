@@ -4,7 +4,6 @@ import {
   buildPillarMeta,
   type InfrastructurePillar,
 } from './components/teacherReportData';
-import { prettifyPillarTag } from './components/reportSetupMerge';
 
 // Sub-components matching StudentDashboard architecture
 import { TeacherOverviewTab } from './components/TeacherOverviewTab';
@@ -16,6 +15,7 @@ import { SubmittedReportDetails } from './components/TeacherSubmitSuccessView';
 import { useSystemPresets } from '../../hooks/useSystemPresets';
 import { toast } from '../../hooks/useToast';
 import { materialLabel } from '../../utils/materials';
+import { toDateKey } from '../../utils/dateFormat';
 
 type BinCategory = 'BIODEGRADABLE' | 'NON_BIODEGRADABLE' | 'RECYCLABLE';
 
@@ -147,6 +147,20 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ activeTab, s
             d.includes('[PILLAR: OTHER]')) && r.status === 'RESOLVED';
   }).length;
 
+  const todayKey = toDateKey(new Date());
+  const reportsToday = useMemo(
+    () => reports.filter((report) => toDateKey(report.timestamp) === todayKey).length,
+    [reports, todayKey]
+  );
+
+  // Report the Activity tab should pop open after a Home deep-link.
+  const [focusReportId, setFocusReportId] = useState<string | null>(null);
+  const handleOpenReport = (reportId?: string | null) => {
+    setFocusReportId(reportId ?? null);
+    setActiveTab('report-history');
+  };
+  const handleFocusHandled = React.useCallback(() => setFocusReportId(null), []);
+
   // ── Handlers ──────────────────────────────────────────────────────────
   const handleCapture = () => {
     setIsCapturing(true);
@@ -275,23 +289,10 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ activeTab, s
       case 'DISPATCHED': return 'Verified';
       case 'COLLECTED':
       case 'RESOLVED':   return 'Resolved';
+      case 'DISMISSED':  return 'Dismissed';
+      case 'EXPIRED':    return 'Expired';
       default:           return 'Pending';
     }
-  };
-
-  const getDisplayCategory = (desc: string) => {
-    const match = desc.match(/\[PILLAR:\s*([^\]]+)\]/i);
-    if (!match) return 'Waste/Bin';
-    const code = match[1].trim().toLowerCase();
-    if (code === 'waste') return 'Waste/Bin';
-    return PILLAR_META[code]?.label || prettifyPillarTag(match[1]);
-  };
-
-  const STATUS_BADGE: Record<string, string> = {
-    Pending:   'bg-amber-50 text-amber-700 border-amber-200',
-    Verified:  'bg-[var(--primary)]/10 text-[var(--text-strong)] border-[var(--primary)]/25',
-    Resolved:  'bg-emerald-50 text-emerald-700 border-emerald-200',
-    Dismissed: 'bg-rose-50 text-rose-700 border-rose-200',
   };
 
   const isWasteCategory = pillarCategory === 'waste';
@@ -302,14 +303,14 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ activeTab, s
         <TeacherOverviewTab
           currentUser={currentUser}
           personalReports={personalReports}
+          reportsToday={reportsToday}
           myWasteReportsCount={myWasteReportsCount}
           myWasteResolved={myWasteResolved}
           myAssetReportsCount={myAssetReportsCount}
           myAssetResolved={myAssetResolved}
           setActiveTab={setActiveTab}
           getDisplayStatus={getDisplayStatus}
-          getDisplayCategory={getDisplayCategory}
-          STATUS_BADGE={STATUS_BADGE}
+          onOpenReport={handleOpenReport}
         />
       )}
 
@@ -375,7 +376,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ activeTab, s
       )}
 
       {activeTab === 'report-history' && (
-        <ReportHistoryTab personalReports={personalReports} showPoints={false} />
+        <ReportHistoryTab
+          personalReports={personalReports}
+          showPoints={false}
+          focusReportId={focusReportId}
+          onFocusHandled={handleFocusHandled}
+        />
       )}
     </div>
   );

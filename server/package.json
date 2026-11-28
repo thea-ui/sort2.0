@@ -34,6 +34,7 @@
     "db:wipe-accounts": "tsx prisma/wipe-accounts.ts",
     "db:wipe-tenant": "tsx src/scripts/wipe-tenant-data.ts",
     "db:wipe-years-reports": "tsx src/scripts/wipe-years-reports.ts",
+    "db:reset-branding": "tsx src/scripts/reset-branding.ts",
     "db:reset-tenant": "tsx src/scripts/reset-tenant.ts",
     "branding:sync": "tsx src/scripts/sync-branding.ts",
     "db:backfill-material-points": "tsx src/scripts/backfill-material-points.ts"

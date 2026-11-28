@@ -1,10 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Recycle, ShieldCheck } from 'lucide-react';
 import { useMockData } from '../../hooks/useMockData';
+import { useServerNotifications } from '../../hooks/useServerNotifications';
 import { useTheme } from '../../hooks/useTheme';
 import { resolveBrandIdentity } from '../../utils/brandIdentity';
-import { filterNotificationsForUser } from '../../utils/notifications';
-import { readDismissed, writeDismissed } from '../../utils/notificationDismissals';
 import { ROLE_LABELS } from '../../utils/userDisplay';
 import { NotificationBell } from '../common/NotificationBell';
 import type { BellNotification, NotificationSeverity } from '../common/NotificationBell';
@@ -45,6 +44,10 @@ const SEVERITY_BY_TYPE: Record<NotificationType, NotificationSeverity> = {
   REPORT_VERIFIED: 'info',
   REPORT_DISPATCHED: 'info',
   REPORT_COMPLETED: 'info',
+  CAMPUS_NEWS: 'info',
+  ACCOUNT_WARNING: 'warning',
+  REWARD_UNLOCKED: 'info',
+  REWARD_RELEASED: 'info',
 };
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -59,30 +62,19 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   activeTab,
   setActiveTab,
 }) => {
-  const { currentUser, logout, notifications } = useMockData();
+  const { currentUser, logout } = useMockData();
   const { logoUrl, schoolName, schoolAcronym, brandingSource, currentSchoolYear, currentTerm } = useTheme();
   const brandIdentity = resolveBrandIdentity({ schoolName, schoolAcronym, logoUrl, brandingSource });
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
-  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const { notifications, markRead, markAllRead } = useServerNotifications(currentUser?.id);
 
   const isMRF = currentUser?.role === 'MRF';
-  const portal = isMRF ? 'mrf' : 'admin';
-  const userId = currentUser?.id ?? '';
-
-  // Dismissals are per portal + user and live in localStorage only.
-  useEffect(() => {
-    if (!userId) return;
-    setDismissed(readDismissed(portal, userId));
-  }, [portal, userId]);
 
   if (!currentUser) return null;
 
   const navGroups = isMRF ? MRF_NAV_GROUPS : ADMIN_NAV_GROUPS;
-  const userNotifications = filterNotificationsForUser(notifications, currentUser).filter(
-    (notification) => !dismissed.has(notification.id),
-  );
-  const bellNotifications: BellNotification[] = userNotifications.map((notification) => ({
+  const bellNotifications: BellNotification[] = notifications.map((notification) => ({
     id: notification.id,
     severity: SEVERITY_BY_TYPE[notification.type] ?? 'info',
     title: notification.title,
@@ -90,22 +82,18 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   }));
   const mobilePrimaryItems = isMRF ? MOBILE_PRIMARY_ITEMS.MRF : MOBILE_PRIMARY_ITEMS.ADMIN;
   const shellUser = {
+    userId: currentUser.id,
     name: currentUser.name,
     roleLabel: ROLE_LABELS[currentUser.role],
     roleTone: isMRF ? ('primary' as const) : ('emerald' as const),
   };
 
-  const persistDismissed = (next: Set<string>) => {
-    setDismissed(next);
-    writeDismissed(portal, userId, next);
-  };
-
   const handleDismissNotification = (id: string) => {
-    persistDismissed(new Set([...dismissed, id]));
+    void markRead(id);
   };
 
   const handleDismissAllNotifications = () => {
-    persistDismissed(new Set([...dismissed, ...userNotifications.map((notification) => notification.id)]));
+    void markAllRead();
   };
 
   const handleSelectNotification = (id: string) => {

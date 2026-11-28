@@ -20,6 +20,32 @@ const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const NAME_MAX = 60;
 const SHORT_NAME_MAX = 12;
 
+export type PwaAppRole = 'portal' | 'admin' | 'mrf';
+
+interface PwaRoleIdentity {
+  id: string;
+  startUrl: string;
+  nameSuffix: string;
+  shortName: string;
+}
+
+/**
+ * Chrome keys an installed web app by origin + manifest `id`. A single shared
+ * identity makes a second role install replace the first and always launch the
+ * portal, so Admin and MRF need their own id/start_url and launcher label.
+ */
+export const PWA_ROLE_IDENTITY: Record<PwaAppRole, PwaRoleIdentity> = {
+  portal: { id: '/', startUrl: '/', nameSuffix: '', shortName: PWA_APP_SHORT_NAME },
+  admin: { id: '/admin', startUrl: '/admin', nameSuffix: ' - ADMIN', shortName: 'SORT - ADMIN' },
+  mrf: { id: '/mrf', startUrl: '/mrf', nameSuffix: ' - MRF', shortName: 'SORT - MRF' },
+};
+
+/** Unknown or missing role values always degrade to the portal app. */
+export function normalizePwaAppRole(value: unknown): PwaAppRole {
+  const role = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return role === 'admin' || role === 'mrf' ? role : 'portal';
+}
+
 export interface PwaManifestIcon {
   src: string;
   sizes: string;
@@ -83,40 +109,28 @@ function clampText(value: string | null | undefined, max: number, fallback: stri
   return trimmed.length > max ? trimmed.slice(0, max).trim() : trimmed;
 }
 
-/** Same acronym rule as the client brand resolver (initials of each word). */
-function acronymFromName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return PWA_APP_SHORT_NAME;
-  if (parts.length === 1) return parts[0].slice(0, 3).toUpperCase();
-  return parts
-    .slice(0, 6)
-    .map((part) => part[0])
-    .join('')
-    .toUpperCase();
-}
-
-function manifestShortName(branding: PublicBranding | null): string {
-  const acronym = branding?.schoolAcronym?.trim();
-  if (acronym) return clampText(acronym, SHORT_NAME_MAX, PWA_APP_SHORT_NAME);
-  const name = branding?.schoolName?.trim();
-  if (name) return clampText(acronymFromName(name), SHORT_NAME_MAX, PWA_APP_SHORT_NAME);
-  return PWA_APP_SHORT_NAME;
-}
-
 /**
  * Pure builder: same input always yields the same manifest, which keeps the
  * server unit tests and the Playwright manifest assertions deterministic.
  */
 export function buildPwaManifest(
   branding: PublicBranding | null,
-  tenantIcons: TenantPwaIcons | null = null
+  tenantIcons: TenantPwaIcons | null = null,
+  role: PwaAppRole = 'portal'
 ): PwaManifest {
+  const identity = PWA_ROLE_IDENTITY[role];
+  const nameBase = clampText(
+    branding?.schoolName,
+    NAME_MAX - identity.nameSuffix.length,
+    PWA_APP_NAME
+  );
+
   return {
-    id: '/',
-    name: clampText(branding?.schoolName, NAME_MAX, PWA_APP_NAME),
-    short_name: manifestShortName(branding),
+    id: identity.id,
+    name: `${nameBase}${identity.nameSuffix}`,
+    short_name: clampText(identity.shortName, SHORT_NAME_MAX, PWA_APP_SHORT_NAME),
     description: PWA_DESCRIPTION,
-    start_url: '/',
+    start_url: identity.startUrl,
     scope: '/',
     display: 'standalone',
     display_override: ['standalone', 'minimal-ui'],
@@ -135,11 +149,14 @@ export function buildPwaManifest(
  * Manifest for the current tenant. Icon resolution is filesystem-based and
  * never throws; a partial generated set falls back to the bundled SORT icons.
  */
-export async function resolvePwaManifest(branding: PublicBranding | null): Promise<PwaManifest> {
+export async function resolvePwaManifest(
+  branding: PublicBranding | null,
+  role: PwaAppRole = 'portal'
+): Promise<PwaManifest> {
   const icons = resolveTenantPwaIcons(branding?.logoUrl);
-  return buildPwaManifest(branding, icons);
+  return buildPwaManifest(branding, icons, role);
 }
 
-export function buildFallbackPwaManifest(): PwaManifest {
-  return buildPwaManifest(null, null);
+export function buildFallbackPwaManifest(role: PwaAppRole = 'portal'): PwaManifest {
+  return buildPwaManifest(null, null, role);
 }

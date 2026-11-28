@@ -28,9 +28,19 @@ export interface AwardResult {
   challengeCompletions: { userId: string; challengeId: string; title: string; pointsAwarded: number }[];
 }
 
+export interface NewlyVerifiedReport {
+  id: string;
+  reporterId: string;
+  locationName: string;
+  reporterRole: Role;
+}
+
 export interface ApproveResult {
   updatedReports: any[];
   alreadyProcessed: boolean;
+  newlyVerifiedReports: NewlyVerifiedReport[];
+  awards: VerifyAward[];
+  challengeCompletions: AwardResult['challengeCompletions'];
 }
 
 /**
@@ -39,7 +49,15 @@ export interface ApproveResult {
  * collected by the MRF (see awardCollectedReportsWithinTransaction).
  */
 export async function approveReports(reportIds: string[]): Promise<ApproveResult> {
-  if (reportIds.length === 0) return { updatedReports: [], alreadyProcessed: false };
+  if (reportIds.length === 0) {
+    return {
+      updatedReports: [],
+      alreadyProcessed: false,
+      newlyVerifiedReports: [],
+      awards: [],
+      challengeCompletions: [],
+    };
+  }
   const uniqueIds = [...new Set(reportIds)];
 
   const targets = await prisma.report.findMany({
@@ -51,12 +69,42 @@ export async function approveReports(reportIds: string[]): Promise<ApproveResult
   // The whole stream is also re-checked for reports that were collected while
   // still unverified: verification must not strand their points forever.
   const seenStreams = new Set<string>();
+  const newlyVerifiedReports: NewlyVerifiedReport[] = [];
+  const awards: VerifyAward[] = [];
+  const challengeCompletions: AwardResult['challengeCompletions'] = [];
+
   for (const target of targets) {
     const key = `${target.locationKey}::${target.category}::${target.schoolYearId ?? 'null'}`;
     if (seenStreams.has(key)) continue;
     seenStreams.add(key);
 
     await prisma.$transaction(async (tx) => {
+      // Capture who was unverified before the update so notifications announce
+      // exactly the reports this action approved (retries add nobody twice).
+      const newlyVerified = await tx.report.findMany({
+        where: {
+          locationKey: target.locationKey,
+          category: target.category,
+          schoolYearId: target.schoolYearId,
+          isVerified: false,
+          status: { not: ReportStatus.DISMISSED },
+        },
+        select: {
+          id: true,
+          reporterId: true,
+          locationName: true,
+          reporter: { select: { role: true } },
+        },
+      });
+      newlyVerifiedReports.push(
+        ...newlyVerified.map((report) => ({
+          id: report.id,
+          reporterId: report.reporterId,
+          locationName: report.locationName,
+          reporterRole: report.reporter.role,
+        }))
+      );
+
       await tx.report.updateMany({
         where: {
           locationKey: target.locationKey,
@@ -77,11 +125,13 @@ export async function approveReports(reportIds: string[]): Promise<ApproveResult
         },
       });
       if (collectedUncredited > 0) {
-        await awardCollectedReportsWithinTransaction(tx, {
+        const award = await awardCollectedReportsWithinTransaction(tx, {
           locationKey: target.locationKey,
           category: target.category,
           schoolYearId: target.schoolYearId,
         });
+        awards.push(...award.awards);
+        challengeCompletions.push(...award.challengeCompletions);
       }
     }, { timeout: 15_000 }); // stream-wide verify+award usually exceeds the 5s default
   }
@@ -95,7 +145,13 @@ export async function approveReports(reportIds: string[]): Promise<ApproveResult
     },
   });
 
-  return { updatedReports: updated, alreadyProcessed: false };
+  return {
+    updatedReports: updated,
+    alreadyProcessed: newlyVerifiedReports.length === 0,
+    newlyVerifiedReports,
+    awards,
+    challengeCompletions,
+  };
 }
 
 export interface StreamParams {

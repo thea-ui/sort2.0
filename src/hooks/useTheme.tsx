@@ -5,6 +5,7 @@ import {
   type ResolvableBranding,
 } from '../utils/brandIdentity';
 import { resolveManifestThemeColor } from '../pwa/themeColor';
+import { pwaAppLabel, resolvePwaAppRole } from '../pwa/appRole';
 
 // ─── Contract ──────────────────────────────────────────────────────────
 // SORT consumes tenant branding from its own public settings endpoint
@@ -289,7 +290,7 @@ export function applyBrowserMetadata(
   applyFavicon(state.logoUrl);
 
   setMeta('theme-color', resolveManifestThemeColor(state.colors?.primary));
-  setMeta('apple-mobile-web-app-title', identity.acronym.slice(0, 12));
+  setMeta('apple-mobile-web-app-title', pwaAppLabel(resolvePwaAppRole(window.location.pathname)));
 }
 
 // ─── Dev-only resolution log (deployment triage; stripped from prod output) ──

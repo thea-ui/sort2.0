@@ -4,7 +4,7 @@ import { prisma } from '../lib/prisma.js';
 import { getActiveSchoolYearId } from '../services/rollover.service.js';
 import { rescheduleBinReset } from '../services/bin-reset.service.js';
 import { rescheduleSync } from '../services/sync-scheduler.service.js';
-import { authenticate, requireAdmin, requireRole, type AuthenticatedRequest } from '../middleware/auth.js';
+import { authenticate, requireAdmin, type AuthenticatedRequest } from '../middleware/auth.js';
 import {
   getPublicBranding,
   sanitizeBrandingPatch,
@@ -17,6 +17,7 @@ import {
 import { syncEnrollProBranding } from '../services/enrollpro-branding.service.js';
 import {
   buildFallbackPwaManifest,
+  normalizePwaAppRole,
   resolvePwaManifest,
 } from '../services/pwa-manifest.service.js';
 import { resolveTenantPwaIcons } from '../services/pwa-icons.service.js';
@@ -44,11 +45,12 @@ router.get('/public', async (_req, res) => {
 // never make the app uninstallable.
 let pwaManifestWarnedAt = 0;
 
-router.get('/public/manifest.webmanifest', async (_req, res) => {
+router.get('/public/manifest.webmanifest', async (req, res) => {
   const cacheControl = 'public, max-age=60, stale-while-revalidate=300';
+  const role = normalizePwaAppRole(req.query.role);
   try {
     const branding = await getPublicBranding();
-    const manifest = await resolvePwaManifest(branding);
+    const manifest = await resolvePwaManifest(branding, role);
     res.set('Cache-Control', cacheControl);
     res.type('application/manifest+json').send(JSON.stringify(manifest));
   } catch (error: any) {
@@ -58,7 +60,7 @@ router.get('/public/manifest.webmanifest', async (_req, res) => {
       console.warn('[PWA] manifest fallback:', error?.message || error);
     }
     res.set('Cache-Control', cacheControl);
-    res.type('application/manifest+json').send(JSON.stringify(buildFallbackPwaManifest()));
+    res.type('application/manifest+json').send(JSON.stringify(buildFallbackPwaManifest(role)));
   }
 });
 
@@ -901,72 +903,7 @@ router.post('/audit-logs', requireAdmin, async (req: Request, res: Response): Pr
 });
 
 // ─── Campus News ───────────────────────────────────────────────────────
-
-// GET /api/settings/campus-news
-router.get('/campus-news', async (req: Request, res: Response): Promise<any> => {
-  try {
-    const rawLimit = Number.parseInt(String(req.query.limit ?? ''), 10);
-    const take = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 1), 200) : 100;
-    const news = await prisma.campusNews.findMany({
-      orderBy: { createdAt: 'desc' },
-      take,
-    });
-    res.json(news);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to fetch campus news' });
-  }
-});
-
-// POST /api/settings/campus-news
-router.post('/campus-news', requireRole('ADMIN', 'MRF'), async (req: Request, res: Response): Promise<any> => {
-  try {
-    const { title, body, tag, tagColor, iconColor } = req.body;
-    const news = await prisma.campusNews.create({
-      data: {
-        title: title || '',
-        body: body || '',
-        tag: tag || 'UPDATE',
-        tagColor: tagColor || 'bg-emerald-100 text-emerald-700 border-emerald-200',
-        iconColor: iconColor || 'bg-emerald-500',
-      },
-    });
-    res.json(news);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to create campus news' });
-  }
-});
-
-// PATCH /api/settings/campus-news/:id
-router.patch('/campus-news/:id', requireRole('ADMIN', 'MRF'), async (req: Request, res: Response): Promise<any> => {
-  try {
-    const id = String(req.params.id);
-    const { title, body, tag, tagColor, iconColor, isPublished } = req.body;
-    const news = await prisma.campusNews.update({
-      where: { id },
-      data: {
-        ...(title !== undefined && { title }),
-        ...(body !== undefined && { body }),
-        ...(tag !== undefined && { tag }),
-        ...(tagColor !== undefined && { tagColor }),
-        ...(iconColor !== undefined && { iconColor }),
-        ...(isPublished !== undefined && { isPublished }),
-      },
-    });
-    res.json(news);
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to update campus news' });
-  }
-});
-
-// DELETE /api/settings/campus-news/:id
-router.delete('/campus-news/:id', requireRole('ADMIN', 'MRF'), async (req: Request, res: Response): Promise<any> => {
-  try {
-    const id = String(req.params.id);
-    await prisma.campusNews.delete({ where: { id } });
-    res.json({ message: 'Deleted' });
-  } catch (error: any) {
-    res.status(500).json({ error: error.message || 'Failed to delete campus news' });
-  }
-});
+// Routes live in campus-news.routes.ts (mounted at /api/settings/campus-news)
+// so publish notifications stay beside the news contract.
 
 export default router;

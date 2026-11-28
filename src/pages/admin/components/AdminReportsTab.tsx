@@ -86,6 +86,7 @@ export const AdminReportsTab: React.FC<AdminReportsTabProps> = (props) => {
       {queue.eyeModalReport && (
         <AdminReportDetailModal
           report={queue.eyeModalReport}
+          users={users}
           onClose={() => queue.setEyeModalReport(null)}
           onVerify={(rep) => {
             queue.handleVerify(rep);

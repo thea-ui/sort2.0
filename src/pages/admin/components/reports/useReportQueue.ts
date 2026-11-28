@@ -4,6 +4,7 @@ import { toast } from '../../../../hooks/useToast';
 import {
   filterQueueReports,
   groupReportsByLocation,
+  hasFacultyReporter,
   ReportQueueScope,
 } from '../../../../utils/reportQueueUtils';
 
@@ -157,24 +158,36 @@ export function useReportQueue({
   const confirmRejectReport = async () => {
     if (!rejectConfirmReport) return;
     const report = rejectConfirmReport;
+    // The offense ladder (points/suspension) is student-only. Faculty waste
+    // and asset reports are dismissed with an audit note instead.
+    let skipOffense = hasFacultyReporter(report, users);
 
     let offenseMessage = 'Offense recorded.';
     try {
-      if (report.reporterId) {
-        const result = await addOffense(
-          report.reporterId,
-          rejectJustification ||
-            `False or improper report: "${report.title}" at ${report.locationName}`,
-          report.id,
-        );
-        offenseMessage = result?.message || offenseMessage;
+      if (!skipOffense && report.reporterId) {
+        try {
+          const result = await addOffense(
+            report.reporterId,
+            rejectJustification ||
+              `False or improper report: "${report.title}" at ${report.locationName}`,
+            report.id,
+          );
+          offenseMessage = result?.message || offenseMessage;
+        } catch (err: any) {
+          // Server-side defense: legacy rows with an unknown reporter role.
+          // Still dismiss the report, just without an offense.
+          if (err?.code !== 'TARGET_NOT_STUDENT') throw err;
+          skipOffense = true;
+        }
       }
       if (updateReportStatus) {
         await updateReportStatus(
           report.id,
           'DISMISSED' as ReportStatus,
           undefined,
-          'Marked as fake/dismissed by admin',
+          skipOffense
+            ? `Dismissed by admin — no offense (faculty report). ${rejectJustification}`.trim()
+            : 'Marked as fake/dismissed by admin',
         );
       }
     } catch (err: any) {
@@ -182,7 +195,11 @@ export function useReportQueue({
       return;
     }
 
-    toast.success(`Report dismissed. ${offenseMessage} for ${report.reporterName}.`);
+    toast.success(
+      skipOffense
+        ? `Report dismissed. No sanction applied to ${report.reporterName} (faculty report).`
+        : `Report dismissed. ${offenseMessage} for ${report.reporterName}.`,
+    );
     closeRejectModal();
     if (eyeModalReport?.id === report.id) setEyeModalReport(null);
   };

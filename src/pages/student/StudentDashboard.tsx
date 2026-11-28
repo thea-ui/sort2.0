@@ -4,6 +4,7 @@ import { WasteCategory } from '../../types';
 import { Scale, Sparkles, Trash2 } from 'lucide-react';
 import { downscaleImageFile } from '../../utils/imageDownscale';
 import { materialLabel } from '../../utils/materials';
+import { activeSuspension, formatSuspensionTime } from '../../utils/suspension';
 import { toast } from '../../hooks/useToast';
 
 // Sub-components
@@ -81,6 +82,14 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ activeTab, s
     r.reporterName?.toLowerCase() === currentUser?.name?.toLowerCase()
   );
 
+  // Report the Activity tab should pop open after a Home deep-link.
+  const [focusReportId, setFocusReportId] = useState<string | null>(null);
+  const handleOpenReport = (reportId?: string | null) => {
+    setFocusReportId(reportId ?? null);
+    setActiveTab?.('report-history');
+  };
+  const handleFocusHandled = React.useCallback(() => setFocusReportId(null), []);
+
   const mockImages: Record<WasteCategory, string> = {
     RECYCLABLE: 'https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=400&q=80',
     BIODEGRADABLE: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&w=400&q=80',
@@ -131,8 +140,27 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ activeTab, s
     setLastSubmittedReport(null);
   };
 
+  // A suspension issued mid-session rejects the in-flight optimistic report;
+  // take the success view back down so the student sees the block instead.
+  useEffect(() => {
+    const handleAccountSuspended = () => {
+      setSubmitSuccess(false);
+      setLastSubmittedReport(null);
+    };
+    window.addEventListener('sort_account_suspended', handleAccountSuspended);
+    return () => window.removeEventListener('sort_account_suspended', handleAccountSuspended);
+  }, []);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    const suspension = activeSuspension(currentUser);
+    if (suspension) {
+      toast.error(
+        `Your account is suspended until ${formatSuspensionTime(suspension.until)}. You cannot submit reports until then.`
+      );
+      return;
+    }
 
     if (!locationName) {
       toast.error('Select a bin location on the map before submitting.');
@@ -228,6 +256,8 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ activeTab, s
           offenses={offenses}
           settings={settings}
           setActiveTab={setActiveTab} 
+          onOpenOffense={handleOpenReport}
+          onOpenReport={handleOpenReport}
         />
       )}
 
@@ -290,9 +320,12 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ activeTab, s
       {activeTab === 'report-history' && (
         <ReportHistoryTab
           personalReports={personalReports}
+          offenses={offenses}
           settings={settings}
           CATEGORY_META={CATEGORY_META}
           URGENCY_META={URGENCY_META}
+          focusReportId={focusReportId}
+          onFocusHandled={handleFocusHandled}
         />
       )}
 

@@ -3,6 +3,7 @@ import { AlertTriangle, BadgeAlert, Eye } from 'lucide-react';
 import { Role, User } from '../../../../types';
 import { ROLE_ORDER } from './userRoleConfig';
 import type { UserRoleGroup } from './useUserDirectory';
+import { UserAvatar } from '../../../../components/common/UserAvatar';
 
 interface UsersGroupedViewProps {
   groups: UserRoleGroup[];
@@ -61,11 +62,11 @@ export const UsersGroupedView: React.FC<UsersGroupedViewProps> = ({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
-                      <div
-                        className={`w-9 h-9 rounded-full ${group.config.bg} ${group.config.text} font-black flex items-center justify-center text-xs shrink-0 border ${group.config.border}`}
-                      >
-                        {u.name.charAt(0)}
-                      </div>
+                      <UserAvatar
+                        userId={u.id}
+                        name={u.name}
+                        className={`h-9 w-9 ${group.config.bg} ${group.config.text} font-black text-xs border ${group.config.border}`}
+                      />
                       <div>
                         <h4 className="text-xs font-bold text-[var(--text-strong)]">{u.name}</h4>
                         <p className="text-[10px] font-mono text-[var(--text-strong)]/50">{u.email}</p>

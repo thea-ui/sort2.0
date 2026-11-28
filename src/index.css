@@ -116,7 +116,7 @@
   --shell-bg: #F9F3F0;
   --sidebar-bg: #FAFAFA;
   --shell-border: #E6E6E2;
-  --grid-line: rgba(30, 30, 28, 0.045);
+  --grid-line: rgba(30, 30, 28, 0.06);
   --grid-size: 24px;
   --table-card: #FFFFFF;
   --table-header-bg: #FAFAF8;
@@ -188,6 +188,11 @@
 }
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
     font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background-color: #F9F3F0;
@@ -197,6 +202,38 @@
     font-size: 1rem;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    /* Native-app scroll feel: no pull-to-refresh rubber-band or scroll chaining
+       on the installed PWA shells. */
+    overscroll-behavior-y: none;
+  }
+
+  /* Stop the two "this is a website" zoom gestures without disabling
+     pinch-zoom (an accessibility requirement iOS ignores anyway):
+     double-tap zoom and long-press selection on controls. */
+  button,
+  a,
+  [role='button'],
+  label,
+  summary {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  button,
+  [role='button'],
+  nav a {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* iOS Safari zooms the page when a focused control is below 16px. Kept
+     mobile-only so desktop density is unchanged. */
+  @media (max-width: 640px) {
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea {
+      font-size: 16px;
+    }
   }
 
   h1 {

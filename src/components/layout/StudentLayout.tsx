@@ -15,16 +15,20 @@ import {
   PanelLeft,
   CheckCircle2,
   Truck,
-  XCircle
+  XCircle,
+  Newspaper,
+  AlertTriangle,
+  Gift
 } from 'lucide-react';
 import { SortLogo } from '../common/SortLogo';
 import { PixelGridBackground } from './PixelGridBackground';
 import { ProfileMenu } from '../common/ProfileMenu';
+import { UserAvatar } from '../common/UserAvatar';
 import { InstallAppButton } from '../pwa/InstallAppButton';
 import { AccessibilityMenu } from '../common/AccessibilityMenu';
 import { LogoutConfirmDialog } from '../common/LogoutConfirmDialog';
-import { filterNotificationsForUser } from '../../utils/notifications';
-import { getInitials } from '../../utils/userDisplay';
+import { useServerNotifications } from '../../hooks/useServerNotifications';
+import { getGivenName } from '../../utils/userDisplay';
 
 interface StudentLayoutProps {
   children: React.ReactNode;
@@ -54,9 +58,10 @@ const NAV_GROUPS = [
 ];
 
 export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTab, setActiveTab }) => {
-  const { currentUser, logout, notifications, dismissNotification } = useMockData();
+  const { currentUser, logout } = useMockData();
   const { schoolName, schoolAcronym, logoUrl, brandingSource } = useTheme();
   const brand = resolveBrandIdentity({ schoolName, schoolAcronym, logoUrl, brandingSource });
+  const { notifications, markRead, markAllRead } = useServerNotifications(currentUser?.id);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
@@ -115,17 +120,19 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
   const navItems = navGroups.flatMap(group => group.items);
   const activeLabel = navItems.find(item => item.id === activeTab)?.label ?? 'Home';
 
-  const myNotifications = filterNotificationsForUser(notifications, currentUser);
+  const myNotifications = notifications;
   const unreadCount = myNotifications.length;
 
-  const handleDismissNotification = (notifId: string) => {
-    dismissNotification(notifId);
+  const handleDismissNotification = (notificationId: string) => {
+    const notification = myNotifications.find((item) => item.id === notificationId);
+    void markRead(notificationId);
     setNotificationsOpen(false);
-    setActiveTab('report-history');
+    if (notification?.reportId) setActiveTab('report-history');
+    else if (notification?.type === 'CAMPUS_NEWS') setActiveTab('overview');
   };
 
   const handleClearAll = () => {
-    myNotifications.forEach(n => dismissNotification(n.id));
+    void markAllRead();
   };
 
   return (
@@ -206,7 +213,7 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
           </div>
           {sidebarCollapsed ? (
             <div
-              className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)]/10 text-[var(--accent)]"
+              className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[var(--accent)]/10 text-[var(--accent-darker)]"
               title={isTeacher ? 'Faculty Staff' : `${currentUser.points} eco-points`}
             >
               {isTeacher
@@ -215,16 +222,16 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
             </div>
           ) : isTeacher ? (
             <div className="rounded-xl border border-[var(--accent)]/20 bg-[var(--accent)]/5 p-3">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--accent)]">Portal</p>
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--accent-darker)]">Portal</p>
               <p className="mt-1 flex items-center gap-1.5 text-sm font-black text-[var(--text-strong)]">
-                <GraduationCap size={15} className="text-[var(--accent)]" />
+                <GraduationCap size={15} className="text-[var(--accent-darker)]" />
                 Faculty Staff
               </p>
             </div>
           ) : (
             <div className="rounded-xl border border-[var(--accent)]/20 bg-[var(--accent)]/5 p-3">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--accent)]">Eco-points</p>
-              <p className="mt-1 flex items-center gap-1.5 text-lg font-black text-[var(--accent)]">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[var(--accent-darker)]">Eco-points</p>
+              <p className="mt-1 flex items-center gap-1.5 text-lg font-black text-[var(--accent-darker)]">
                 <Flame size={15} className="fill-[var(--accent)]" />
                 {currentUser.points} pts
               </p>
@@ -262,20 +269,6 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
           {/* Right Actions */}
           <div className="flex items-center gap-2">
 
-            {!isTeacher && (
-              <div className="hidden sm:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border border-[var(--accent)]/30 bg-[var(--accent)]/10 text-[var(--accent)]">
-                <Flame size={13} />
-                <span>{currentUser.points} pts</span>
-              </div>
-            )}
-
-            {isTeacher && (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[var(--accent)]/10 text-[var(--accent)] border border-[var(--accent)]/30 text-xs font-bold">
-                <GraduationCap size={13} />
-                Faculty Staff
-              </span>
-            )}
-
             {/* Accessibility text size */}
             <AccessibilityMenu userId={currentUser.id} />
 
@@ -304,7 +297,7 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
                     {unreadCount > 0 && (
                       <button
                         onClick={(e) => { e.stopPropagation(); handleClearAll(); }}
-                        className="cursor-pointer text-[11px] font-bold text-[var(--accent)] hover:underline"
+                        className="cursor-pointer text-[11px] font-bold text-[var(--accent-darker)] hover:underline"
                       >
                         Clear all
                       </button>
@@ -326,10 +319,13 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
                           const isDispatched = notif.type === 'REPORT_DISPATCHED';
                           const isCompleted = notif.type === 'REPORT_COMPLETED';
                           const isDismissed = notif.type === 'REPORT_DISMISSED';
+                          const isCampusNews = notif.type === 'CAMPUS_NEWS';
+                          const isReward = notif.type === 'REWARD_UNLOCKED' || notif.type === 'REWARD_RELEASED';
+                          const isWarning = notif.type === 'ACCOUNT_WARNING';
 
-                          const Icon = isCompleted ? CheckCircle2 : isVerified ? Zap : isDispatched ? Truck : isDismissed ? XCircle : Clock;
-                          const color = isCompleted ? 'text-emerald-700' : isVerified ? 'text-amber-700' : isDispatched ? 'text-[var(--text-strong)]' : isDismissed ? 'text-rose-600' : 'text-amber-700';
-                          const label = isCompleted ? 'MRF Completed Cleanup' : isVerified ? 'Report Verified + Points' : isDispatched ? 'MRF Collector Dispatched' : isDismissed ? 'Report Dismissed' : 'Update';
+                          const Icon = isCompleted ? CheckCircle2 : isVerified ? Zap : isDispatched ? Truck : isDismissed ? XCircle : isCampusNews ? Newspaper : isReward ? Gift : isWarning ? AlertTriangle : Clock;
+                          const color = isCompleted ? 'text-emerald-700' : isVerified ? 'text-amber-700' : isDispatched ? 'text-[var(--text-strong)]' : isDismissed ? 'text-rose-600' : isCampusNews ? 'text-[var(--accent-darker)]' : isWarning ? 'text-amber-700' : 'text-[var(--text-strong)]';
+                          const label = isCompleted ? 'MRF Completed Cleanup' : isVerified ? 'Report Verified' : isDispatched ? 'MRF Collector Dispatched' : isDismissed ? 'Report Dismissed' : isCampusNews ? 'Campus News' : isReward ? 'Reward' : isWarning ? 'Account Warning' : 'Update';
 
                           return (
                             <button
@@ -345,7 +341,7 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
                                 <span className="flex items-baseline justify-between gap-2">
                                   <span className={`truncate text-[11px] font-extrabold ${color}`}>{label}</span>
                                   <span className="shrink-0 text-[9px] font-medium text-[var(--text-strong)]/35">
-                                    {new Date(notif.timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+                                    {new Date(notif.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                                   </span>
                                 </span>
                                 <span className="mt-0.5 block truncate text-[11px] font-semibold text-[var(--text-strong)]">{notif.title}</span>
@@ -358,7 +354,7 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
                       <div className="border-t border-[var(--primary)]/10 px-4 py-2.5 text-center">
                         <button
                           onClick={() => { setNotificationsOpen(false); setActiveTab('report-history'); }}
-                          className="cursor-pointer text-[11px] font-bold text-[var(--accent)] hover:underline"
+                          className="cursor-pointer text-[11px] font-bold text-[var(--accent-darker)] hover:underline"
                         >
                           View activity history
                         </button>
@@ -377,10 +373,13 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
                 aria-expanded={profileDropdownOpen}
                 className="flex cursor-pointer items-center gap-2 rounded-full border border-[var(--primary)]/15 bg-white py-1 pl-1 pr-3 transition-colors hover:border-[var(--accent)]"
               >
-                <div className="h-6 w-6 rounded-full bg-[var(--accent)] text-white font-bold flex items-center justify-center text-[10px]">
-                  {getInitials(currentUser.name)}
-                </div>
-                <span className="text-xs font-semibold text-[var(--text-strong)] hidden sm:block">{currentUser.name.split(' ')[0]}</span>
+                <UserAvatar
+                  userId={currentUser.id}
+                  name={currentUser.name}
+                  self
+                  className="h-6 w-6 bg-[var(--accent)] text-white font-bold text-[10px]"
+                />
+                <span className="text-xs font-semibold text-[var(--text-strong)] hidden sm:block">{getGivenName(currentUser.name)}</span>
                 <ChevronDown size={13} className="text-gray-400" />
               </button>
 
@@ -401,7 +400,7 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
       </header>
 
       {/* Main Content */}
-      <main className="relative z-10 mx-auto w-full max-w-[1760px] flex-1 px-4 py-5 pb-[calc(7.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:pb-10 lg:px-8 2xl:px-10">
+      <main className="relative z-10 mx-auto w-full max-w-[1760px] flex-1 px-4 py-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6 lg:pb-10 lg:px-8 2xl:px-10">
         {children}
       </main>
 
@@ -416,20 +415,6 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
       </footer>
 
       </div>
-
-      {/* Primary action FAB (mobile) — hidden where the page already offers a
-          contextual report path (stream rows) or shows the form itself. */}
-      {activeTab !== 'submit-report' && activeTab !== 'bin-map' && activeTab !== 'gamification' && (
-        <button
-          type="button"
-          onClick={() => setActiveTab('submit-report')}
-          aria-label="File a report"
-          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent)] text-sm font-extrabold text-white shadow-lg shadow-[var(--accent)]/30 transition-transform active:scale-95 sm:w-auto sm:gap-2 sm:px-4 lg:hidden"
-        >
-          <Camera size={17} />
-          <span className="hidden sm:inline">Report</span>
-        </button>
-      )}
 
       {/* Mobile Bottom Navigation */}
       <div
@@ -448,12 +433,12 @@ export const StudentLayout: React.FC<StudentLayoutProps> = ({ children, activeTa
                 className="relative flex min-h-[48px] w-full cursor-pointer flex-col items-center justify-center gap-0.5 py-1"
               >
                 <span className={`flex h-8 w-12 items-center justify-center rounded-full transition-colors ${
-                  isActive ? 'bg-[var(--accent)]/10 text-[var(--accent)]' : 'text-[var(--text-strong)]/40'
+                  isActive ? 'bg-[var(--accent)]/10 text-[var(--accent-darker)]' : 'text-[var(--text-strong)]/45'
                 }`}>
                   <Icon size={19} strokeWidth={isActive ? 2.5 : 2} />
                 </span>
                 <span className={`text-[10px] font-bold transition-colors ${
-                  isActive ? 'text-[var(--accent)]' : 'text-[var(--text-strong)]/45'
+                  isActive ? 'text-[var(--accent-darker)]' : 'text-[var(--text-strong)]/60'
                 }`}>
                   {item.label}
                 </span>

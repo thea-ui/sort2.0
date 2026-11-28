@@ -59,7 +59,12 @@ interface SyncStatus {
   }>;
 }
 
-export const AdminSyncSettingsTab: React.FC = () => {
+interface AdminSyncSettingsTabProps {
+  /** Jump to the Data Seeder after a successful bulk sync. */
+  onOpenDataSeeder?: () => void;
+}
+
+export const AdminSyncSettingsTab: React.FC<AdminSyncSettingsTabProps> = ({ onOpenDataSeeder }) => {
   const [syncMode, setSyncMode] = useState<'MANUAL' | 'AUTO'>('MANUAL');
   const [intervalMinutes, setIntervalMinutes] = useState(60);
   const [binResetEnabled, setBinResetEnabled] = useState(true);
@@ -126,7 +131,7 @@ export const AdminSyncSettingsTab: React.FC = () => {
     try {
       await apiService.updateSettings({ syncMode, syncIntervalMinutes: intervalMinutes, binResetEnabled, binResetTime });
       showToast('success', 'Settings saved — daily bin reset updated');
-    } catch (err) {
+    } catch {
       showToast('error', 'Failed to save settings');
     }
     setSaving(false);
@@ -270,17 +275,37 @@ export const AdminSyncSettingsTab: React.FC = () => {
       <div className="rounded-2xl border border-[var(--primary)]/10 bg-white p-6 space-y-4">
         <h4 className="text-lg font-bold text-[var(--text-strong)]">Run Bulk Sync</h4>
         <p className="text-sm text-[var(--text-strong)]/50">
-          Pull all users and term calendars from EnrollPro now. This runs the same sync engine as the CLI command.
+          Pull users, school-year rollovers and term calendars from EnrollPro now. This runs the same sync engine
+          as the CLI command and the automatic scheduler.
         </p>
-        <button
-          type="button"
-          onClick={handleRunSync}
-          disabled={syncing}
-          className="px-6 py-3 bg-[var(--accent)] hover:bg-[var(--accent-dark)] text-white text-sm font-bold rounded-xl shadow-md flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
-        >
-          <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} />
-          {syncing ? 'Syncing...' : 'Run Bulk Sync Now'}
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={handleRunSync}
+            disabled={syncing}
+            className="px-6 py-3 bg-[var(--accent)] hover:bg-[var(--accent-dark)] text-white text-sm font-bold rounded-xl shadow-md flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+          >
+            <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} />
+            {syncing ? 'Syncing...' : 'Run Bulk Sync Now'}
+          </button>
+          <p className="text-xs text-[var(--text-strong)]/40">
+            {onOpenDataSeeder ? (
+              <>
+                Need demo activity? After syncing,{' '}
+                <button
+                  type="button"
+                  onClick={onOpenDataSeeder}
+                  className="font-bold text-[var(--accent)] underline decoration-[var(--accent)]/30 underline-offset-2 hover:decoration-[var(--accent)] cursor-pointer"
+                >
+                  generate a school year in Data Seeder
+                </button>
+                .
+              </>
+            ) : (
+              'Syncs learners, faculty, staff and school years.'
+            )}
+          </p>
+        </div>
       </div>
 
       {/* Daily Bin Reset Card */}

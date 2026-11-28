@@ -22,6 +22,9 @@ import walkInRoutes from './routes/walk-in.routes.js';
 import rewardRoutes from './routes/reward.routes.js';
 import dataSeedRoutes from './routes/data-seed.routes.js';
 import offensePolicyRoutes from './routes/offense-policy.routes.js';
+import mediaRoutes from './routes/media.routes.js';
+import notificationRoutes from './routes/notification.routes.js';
+import campusNewsRoutes from './routes/campus-news.routes.js';
 import { rescheduleSync, stopScheduledSync } from './services/sync-scheduler.service.js';
 import { rescheduleBinReset, stopScheduledBinReset } from './services/bin-reset.service.js';
 import { rescheduleAtlasSync, stopScheduledAtlasSync } from './services/atlas-sync-scheduler.service.js';
@@ -163,6 +166,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/bins', binRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/settings/campus-news', campusNewsRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/offense-policy', offensePolicyRoutes);
 app.use('/api/market', marketRoutes);
@@ -176,6 +181,7 @@ app.use('/api/atlas', atlasRoutes);
 app.use('/api/walk-ins', walkInRoutes);
 app.use('/api/rewards', rewardRoutes);
 app.use('/api/data-seed', dataSeedRoutes);
+app.use('/api/media', mediaRoutes);
 
 // Production frontend delivery. Disabled in development unless explicitly
 // requested, so the Vite dev server remains the only frontend on 5174.
@@ -257,7 +263,11 @@ function startSchedulers() {
   });
 
   // EnrollPro branding sync (boot + every 60 minutes).
-  startBrandingSyncScheduler();
+  if (process.env.BRANDING_SYNC_ENABLED === 'false') {
+    console.log('[Server] EnrollPro branding sync disabled (BRANDING_SYNC_ENABLED=false)');
+  } else {
+    startBrandingSyncScheduler();
+  }
 }
 
 const server = app.listen(PORT, () => {

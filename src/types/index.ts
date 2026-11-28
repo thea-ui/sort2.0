@@ -273,6 +273,8 @@ export interface Offense {
   severity: 'WARNING' | 'DEDUCT' | 'SUSPENSION';
   timestamp: string;
   createdAt?: string;
+  /** Offense ladder level at issue time (1 = first offense). */
+  level?: number;
   pointsDeducted?: number;
   suspensionHours?: number;
   issuedByName?: string | null;
@@ -374,29 +376,28 @@ export interface BinLocationItem {
   streams: StreamBinStatus[];
 }
 
-export type NotificationType = 'REPORT_SUBMITTED' | 'REPORT_VERIFIED' | 'REPORT_DISPATCHED' | 'REPORT_COMPLETED' | 'REPORT_DISMISSED';
+export type NotificationType =
+  | 'REPORT_SUBMITTED'
+  | 'REPORT_VERIFIED'
+  | 'REPORT_DISPATCHED'
+  | 'REPORT_COMPLETED'
+  | 'REPORT_DISMISSED'
+  | 'CAMPUS_NEWS'
+  | 'ACCOUNT_WARNING'
+  | 'REWARD_UNLOCKED'
+  | 'REWARD_RELEASED';
 
-export interface AppNotification {
+/** Server-persisted alert addressed to the signed-in user. */
+export interface ServerNotification {
   id: string;
   type: NotificationType;
   title: string;
   message: string;
-  reportId: string;
-  /** Exact user this notification belongs to. Never use 'admin' or a role name. */
-  recipientId?: string;
-  /** Role-wide delivery (e.g. the ADMIN review queue). Visible only to that role. */
-  recipientRole?: Role;
-  timestamp: string;
-}
-
-/** Payload accepted by the notification store before id/timestamp are assigned. */
-export interface NotificationDraft {
-  type: NotificationType;
-  title: string;
-  message: string;
-  reportId: string;
-  recipientId?: string;
-  recipientRole?: Role;
+  reportId: string | null;
+  claimId: string | null;
+  campusNewsId: string | null;
+  readAt: string | null;
+  createdAt: string;
 }
 
 export interface VerifyAward {

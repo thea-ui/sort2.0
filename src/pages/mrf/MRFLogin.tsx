@@ -9,11 +9,10 @@ interface MRFLoginProps {
 const CONFIG: PortalLoginConfig = {
   portal: 'MRF',
   badge: 'MRF',
-  badgeClassName: 'bg-[var(--impact)]',
+  badgeClassName: 'bg-[var(--accent)]',
+  portalName: 'Materials Recovery Portal',
   portalTitle: 'Materials Recovery Facility Portal',
   signInIcon: LogIn,
-  footerIcon: Recycle,
-  footerText: 'Materials Recovery • Operations Terminal',
   features: [
     { icon: Recycle, title: 'Walk-in Station', description: 'Log bottle turn-ins and award eco-points' },
     { icon: PackageCheck, title: 'Direct Pickup', description: 'Record on-site recovery collections' },

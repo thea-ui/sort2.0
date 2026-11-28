@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { Fragment, useState, useMemo, useEffect } from 'react';
 import {
   PackageCheck,
   MapPin,
@@ -19,6 +19,7 @@ import {
   STORAGE_KEY_BLUEPRINT_URL,
 } from '../../../services/locationStore';
 import { CampusMapFrame } from '../../../components/map/CampusMapFrame';
+import { MapPinPopover } from '../../../components/map/MapPinPopover';
 import { RECYCLABLE_CATEGORIES, ItemizedRecyclableCategory } from '../MRFDashboard';
 
 interface MRFDirectPickupTabProps {
@@ -237,53 +238,61 @@ export const MRFDirectPickupTab: React.FC<MRFDirectPickupTabProps> = ({
                   const isWarning = fillStatus.label === 'Critical' || fillStatus.label === 'High';
 
                   return (
-                    <div
-                      key={station.id}
-                      style={{ left: `${station.x}%`, top: `${station.y}%` }}
-                      className="absolute -translate-x-1/2 -translate-y-1/2 z-20"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {/* Trash Circle Button */}
-                      <button
-                        type="button"
-                        data-testid="station-pin"
-                        onClick={() => {
-                          handleSelectStation(station);
-                          setActivePopoverStation(isPopoverOpen ? null : station.name);
-                        }}
-                        className={`h-9 w-9 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer shadow-md border-2 ${
-                          isSel
-                            ? 'bg-[var(--accent)] text-white border-white scale-110 ring-4 ring-[var(--accent)]/30 z-30'
-                            : isWarning
-                              ? 'bg-amber-400 text-white border-white hover:scale-105'
-                              : 'bg-white text-[var(--text-strong)] border-gray-200 hover:border-[var(--accent)] hover:scale-105'
-                        }`}
-                        title={`${station.name} (${station.code})`}
+                    <Fragment key={station.id}>
+                      <div
+                        style={{ left: `${station.x}%`, top: `${station.y}%` }}
+                        className="absolute -translate-x-1/2 -translate-y-1/2 z-20"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        <Trash2 size={15} />
-                      </button>
+                        {/* Trash Circle Button */}
+                        <button
+                          type="button"
+                          data-testid="station-pin"
+                          onClick={() => {
+                            handleSelectStation(station);
+                            setActivePopoverStation(isPopoverOpen ? null : station.name);
+                          }}
+                          className={`h-9 w-9 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer shadow-md border-2 ${
+                            isSel
+                              ? 'bg-[var(--accent)] text-white border-white scale-110 ring-4 ring-[var(--accent)]/30 z-30'
+                              : isWarning
+                                ? 'bg-amber-400 text-white border-white hover:scale-105'
+                                : 'bg-white text-[var(--text-strong)] border-gray-200 hover:border-[var(--accent)] hover:scale-105'
+                          }`}
+                          title={`${station.name} (${station.code})`}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
 
                       {/* Popover Details on Click */}
                       {isPopoverOpen && (
-                        <div className="absolute bottom-11 left-1/2 -translate-x-1/2 z-40 min-w-[190px] bg-white/95 backdrop-blur-md rounded-xl p-2.5 shadow-2xl border border-gray-200/90 animate-fade-in">
-                          <div className="flex items-center justify-between border-b border-gray-100 pb-1.5 mb-1.5">
-                            <div>
-                              <p className="text-[10px] font-extrabold text-[var(--text-strong)]">{station.name}</p>
+                        <MapPinPopover
+                          x={station.x}
+                          y={station.y}
+                          width={208}
+                          gap={26}
+                          className="rounded-xl border border-gray-200/90 bg-white/95 p-2.5 shadow-2xl backdrop-blur-md animate-fade-in"
+                        >
+                          <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-1.5 mb-1.5">
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-extrabold text-[var(--text-strong)] truncate">{station.name}</p>
                               <p className="text-[8px] text-gray-400 font-mono">{station.code}</p>
                             </div>
                             <button
                               type="button"
                               onClick={() => setActivePopoverStation(null)}
-                              className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                              className="shrink-0 text-gray-400 hover:text-gray-600 cursor-pointer"
+                              aria-label={`Close ${station.name} details`}
                             >
                               <X size={10} />
                             </button>
                           </div>
                           <div className="space-y-1 text-[9px]">
                             {station.streams.map((stream) => (
-                              <div key={stream.type} className="flex items-center justify-between py-0.5">
-                                <span className="font-bold text-gray-700 capitalize">{stream.type.toLowerCase().replace('_', ' ')}</span>
-                                <span className={`font-black text-[8px] px-1.5 py-0.5 rounded ${
+                              <div key={stream.type} className="flex items-center justify-between gap-2 py-0.5">
+                                <span className="min-w-0 truncate font-bold text-gray-700 capitalize">{stream.type.toLowerCase().replace('_', ' ')}</span>
+                                <span className={`shrink-0 font-black text-[8px] px-1.5 py-0.5 rounded ${
                                   stream.status === 'Available' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
                                 }`}>
                                   {stream.status}
@@ -291,9 +300,9 @@ export const MRFDirectPickupTab: React.FC<MRFDirectPickupTabProps> = ({
                               </div>
                             ))}
                           </div>
-                        </div>
+                        </MapPinPopover>
                       )}
-                    </div>
+                    </Fragment>
                   );
                 })}
 

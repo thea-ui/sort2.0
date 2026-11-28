@@ -53,6 +53,9 @@ export interface DataSeedResult {
   rewardClaims: number;
   sales: number;
   salesRevenue: number;
+  assetRecords: number;
+  scrapItems: number;
+  scrapSales: number;
   offenses: number;
   challengeCompletions: number;
   durationMs: number;
@@ -103,6 +106,8 @@ export interface SeedBinRef {
   locationName: string;
   lat: number;
   lng: number;
+  /** Streams that currently have a bin at this location. Empty means unrestricted. */
+  categories?: WasteCategory[];
 }
 
 export interface SeedPointRuleRef {
@@ -159,6 +164,8 @@ export interface SeedPlanInput {
   students: SeedUserRef[];
   staff: SeedUserRef[];
   bins: SeedBinRef[];
+  /** Legacy WasteBin rows whose fill levels should be refreshed. */
+  wasteBins?: { id: string; name: string; locationName: string }[];
   pointRules: SeedPointRuleRef[];
   settings: SeedSettingsRef;
   marketStocks: SeedMarketStockRef[];
@@ -196,6 +203,7 @@ export interface ReportDraft {
   completedAt: Date | null;
   createdAt: Date;
   schoolYearId: string;
+  materials: string[];
 }
 
 export interface PointHistoryDraft {
@@ -346,6 +354,8 @@ export interface SeedPlan {
     sales: number;
     salesRevenue: number;
     assetRecords: number;
+    scrapItems: number;
+    scrapSales: number;
     offenses: number;
     challengeCompletions: number;
   };
@@ -393,6 +403,41 @@ const VOLUME_CONFIG: Record<DataSeedVolume, { reports: number; walkInRatio: numb
   NORMAL: { reports: 350, walkInRatio: 0.6, sales: 4, offenses: 4, scrapItems: 12 },
   HEAVY: { reports: 700, walkInRatio: 0.85, sales: 6, offenses: 6, scrapItems: 20 },
 };
+
+/** Fallback material mix for recyclable reports when no market stock exists. */
+const DEFAULT_RECYCLABLE_MATERIALS = ['pet_plastic', 'aluminum_cans', 'cardboard', 'glass'];
+
+/**
+ * The admin blueprint stores each station as an x/y percentage. Keep these
+ * bounds identical to `locationsToBins()` in the frontend so seeded reports
+ * land on the same map coordinates as the live bin markers.
+ */
+const BLUEPRINT_BOUNDS = { minLat: 14.5975, maxLat: 14.6035, minLng: 120.9815, maxLng: 120.9885 };
+
+function blueprintToLatLng(x: number, y: number): { lat: number; lng: number } {
+  const px = Number.isFinite(x) ? Math.min(100, Math.max(0, x)) : 50;
+  const py = Number.isFinite(y) ? Math.min(100, Math.max(0, y)) : 50;
+  return {
+    lat: round6(BLUEPRINT_BOUNDS.maxLat - (py / 100) * (BLUEPRINT_BOUNDS.maxLat - BLUEPRINT_BOUNDS.minLat)),
+    lng: round6(BLUEPRINT_BOUNDS.minLng + (px / 100) * (BLUEPRINT_BOUNDS.maxLng - BLUEPRINT_BOUNDS.minLng)),
+  };
+}
+
+function availableStreamCategories(streams: unknown): WasteCategory[] {
+  if (!Array.isArray(streams)) return [];
+  const found = new Set<WasteCategory>();
+  for (const stream of streams) {
+    if (!stream || typeof stream !== 'object') continue;
+    const entry = stream as { type?: unknown; status?: unknown };
+    const status = String(entry.status ?? 'Available');
+    if (status === 'Unavailable' || status === 'No Bin') continue;
+    const type = String(entry.type ?? '').toUpperCase();
+    if (type === WasteCategory.BIODEGRADABLE || type === WasteCategory.NON_BIODEGRADABLE || type === WasteCategory.RECYCLABLE) {
+      found.add(type);
+    }
+  }
+  return [...found];
+}
 
 const CATEGORY_POOL: WasteCategory[] = [
   WasteCategory.RECYCLABLE,
@@ -571,16 +616,33 @@ export function planDataSeed(input: SeedPlanInput): SeedPlan {
     ? shuffledStudents.slice(0, Math.min(students.length, Math.max(1, input.participantsTarget)))
     : shuffledStudents;
 
-  // Location pool from real bins; jitter coordinates slightly so the map is not
-  // a single dot per bin while keeping the same location stream (same locationKey).
-  const locations = input.bins.length > 0
+  // Location pool from the admin's current campus blueprint (or synced bins).
+  // Jitter coordinates slightly so the map is not a single dot per station while
+  // keeping the same location stream (same locationKey).
+  const allLocations = input.bins.length > 0
     ? input.bins.map((bin) => ({
         name: bin.locationName || bin.name,
         lat: bin.lat,
         lng: bin.lng,
         key: normalizeLocation(bin.locationName || bin.name),
+        categories: bin.categories ?? [],
       }))
-    : [{ name: 'Campus Main', lat: 14.5995, lng: 120.9842, key: 'campus main' }];
+    : [{
+        name: 'Campus Main',
+        lat: 14.5995,
+        lng: 120.9842,
+        key: 'campus main',
+        categories: [] as WasteCategory[],
+      }];
+
+  // Bin-less stations are skipped for waste unless every station is bin-less.
+  const wasteLocations = allLocations.filter((location) => location.categories.length > 0);
+  const wasteLocationPool = wasteLocations.length > 0 ? wasteLocations : allLocations;
+
+  const recyclableMaterials = input.marketStocks
+    .map((stock) => stock.categoryCode)
+    .filter((code): code is string => Boolean(code));
+  const materialPool = recyclableMaterials.length > 0 ? recyclableMaterials : DEFAULT_RECYCLABLE_MATERIALS;
 
   const assetShares = staffReporters.length > 0 ? 0.25 : 0;
   const assetCount = Math.round(reportCount * assetShares);
@@ -592,11 +654,16 @@ export function planDataSeed(input: SeedPlanInput): SeedPlan {
     // Round-robin guarantees every active student files at least one report
     // when the requested volume is at least the student count.
     const reporter = participants[i % participants.length];
-    const location = pick(rng, locations);
-    const category = pick(rng, CATEGORY_POOL);
+    const location = pick(rng, wasteLocationPool);
+    const category = location.categories.length > 0
+      ? pick(rng, location.categories)
+      : pick(rng, CATEGORY_POOL);
     const createdAt = new Date(rangeStart + rng() * (rangeEnd - rangeStart));
     const title = pick(rng, WASTE_TITLES[category]);
     const locationName = location.name;
+    const materials = category === WasteCategory.RECYCLABLE
+      ? shuffled(materialPool, rng).slice(0, 1 + Math.floor(rng() * 2))
+      : [];
     reports.push({
       id: crypto.randomUUID(),
       title: `${title} at ${locationName}`,
@@ -620,12 +687,13 @@ export function planDataSeed(input: SeedPlanInput): SeedPlan {
       completedAt: null,
       createdAt,
       schoolYearId: input.schoolYearId,
+      materials,
     });
   }
 
   for (let i = 0; i < assetCount; i++) {
     const reporter = pick(rng, staffReporters);
-    const location = pick(rng, locations);
+    const location = pick(rng, allLocations);
     const template = pick(rng, ASSET_TEMPLATES);
     const createdAt = new Date(rangeStart + rng() * (rangeEnd - rangeStart));
     reports.push({
@@ -651,6 +719,7 @@ export function planDataSeed(input: SeedPlanInput): SeedPlan {
       completedAt: null,
       createdAt,
       schoolYearId: input.schoolYearId,
+      materials: [],
     });
   }
 
@@ -1105,7 +1174,7 @@ export function planDataSeed(input: SeedPlanInput): SeedPlan {
       .filter((r) => r.status === ReportStatus.DISPATCHED)
       .map((r) => r.locationKey)
   );
-  const binFill = input.bins.map((bin) => ({
+  const binFill = (input.wasteBins ?? []).map((bin) => ({
     id: bin.id,
     fillLevel: 5 + Math.floor(rng() * 90),
     activeDispatch: dispatchedLocationKeys.has(normalizeLocation(bin.locationName || bin.name)),
@@ -1153,6 +1222,8 @@ export function planDataSeed(input: SeedPlanInput): SeedPlan {
       sales: sales.length,
       salesRevenue: sales.reduce((sum, sale) => sum + sale.totalRevenue, 0),
       assetRecords: assetRecords.length,
+      scrapItems: scrapItems.length,
+      scrapSales: scrapSales.length,
       offenses: offenses.length,
       challengeCompletions,
     },
@@ -1354,7 +1425,7 @@ async function persistPlan(tx: Prisma.TransactionClient, plan: SeedPlan): Promis
   }
 
   for (const bin of plan.binFill) {
-    await tx.wasteBin.update({
+    await tx.wasteBin.updateMany({
       where: { id: bin.id },
       data: { fillLevel: bin.fillLevel, activeDispatch: bin.activeDispatch },
     });
@@ -1541,7 +1612,7 @@ export async function runDataSeed(options: DataSeedOptions): Promise<DataSeedRes
       await clearActiveYearActivity();
     }
 
-    const [students, staff, bins, pointRules, settings, marketStocks, rewards, challengeScope, rewardedChallengeRows] = await Promise.all([
+    const [students, staff, campusLocations, wasteBins, pointRules, settings, marketStocks, rewards, challengeScope, rewardedChallengeRows] = await Promise.all([
       prisma.user.findMany({
         where: { role: Role.STUDENT, syncSource: SyncSource.ENROLLPRO, archivedAt: null },
         select: { id: true, name: true, role: true, points: true, gradeLevel: true, sectionName: true },
@@ -1556,7 +1627,13 @@ export async function runDataSeed(options: DataSeedOptions): Promise<DataSeedRes
         select: { id: true, name: true, role: true, points: true },
         orderBy: { name: 'asc' },
       }),
-      prisma.wasteBin.findMany({ select: { id: true, name: true, locationName: true, lat: true, lng: true } }),
+      // The admin-managed blueprint is the current source of station names and
+      // available streams. Synced waste bins are the legacy fallback.
+      prisma.campusLocation.findMany({
+        select: { id: true, code: true, name: true, x: true, y: true, streams: true },
+        orderBy: { code: 'asc' },
+      }),
+      prisma.wasteBin.findMany({ select: { id: true, name: true, locationName: true, lat: true, lng: true, type: true } }),
       prisma.pointRule.findMany({ orderBy: { rank: 'asc' }, select: { rank: true, pointsAwarded: true } }),
       prisma.systemSetting.findUnique({ where: { id: 'default_setting' } }),
       prisma.recycleMarketStock.findMany({
@@ -1573,6 +1650,28 @@ export async function runDataSeed(options: DataSeedOptions): Promise<DataSeedRes
         select: { userId: true, challengeId: true },
       }),
     ]);
+
+    const seedLocations: SeedBinRef[] = campusLocations.length > 0
+      ? campusLocations.map((location) => {
+          const { lat, lng } = blueprintToLatLng(location.x, location.y);
+          return {
+            id: location.id,
+            name: location.name,
+            locationName: location.name,
+            lat,
+            lng,
+            categories: availableStreamCategories(location.streams),
+          };
+        })
+      : wasteBins.map((bin) => ({
+          id: bin.id,
+          name: bin.name,
+          locationName: bin.locationName || bin.name,
+          lat: bin.lat,
+          lng: bin.lng,
+          categories: [bin.type],
+        }));
+
 
     if (students.length === 0) {
       throw new DataSeedError(
@@ -1626,7 +1725,8 @@ export async function runDataSeed(options: DataSeedOptions): Promise<DataSeedRes
       seed: Number.isFinite(options.seed) ? Number(options.seed) : hashSeed(sy.id),
       students,
       staff,
-      bins,
+      bins: seedLocations,
+      wasteBins: wasteBins.map((bin) => ({ id: bin.id, name: bin.name, locationName: bin.locationName })),
       pointRules,
       settings: {
         dismissPointPenalty: settings?.dismissPointPenalty ?? 10,

@@ -4,6 +4,7 @@ import { Report, User } from '../../../types';
 import { DataTable } from '../../../components/data-table';
 import type { TableColumn } from '../../../components/data-table';
 import { PageHeader } from '../../../components/layout/PageHeader';
+import { UserAvatar } from '../../../components/common/UserAvatar';
 
 interface AdminLeaderboardTabProps {
   users: User[];
@@ -87,9 +88,11 @@ export const AdminLeaderboardTab: React.FC<AdminLeaderboardTabProps> = ({
       skeleton: 'name',
       cell: (row) => (
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-full bg-[color-mix(in_srgb,var(--accent)_10%,white)] text-[var(--accent)] font-bold flex items-center justify-center text-xs">
-            {row.name.charAt(0)}
-          </div>
+          <UserAvatar
+            userId={row.id}
+            name={row.name}
+            className="h-7 w-7 bg-[color-mix(in_srgb,var(--accent)_10%,white)] text-[var(--accent)] font-bold text-xs"
+          />
           <span className="font-bold text-[var(--text-strong)]">{row.name}</span>
         </div>
       ),
@@ -217,9 +220,11 @@ export const AdminLeaderboardTab: React.FC<AdminLeaderboardTabProps> = ({
             >
               {row.rank}
             </span>
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_10%,white)] text-sm font-bold text-[var(--accent)]">
-              {row.name.charAt(0)}
-            </div>
+            <UserAvatar
+              userId={row.id}
+              name={row.name}
+              className="h-10 w-10 bg-[color-mix(in_srgb,var(--accent)_10%,white)] text-sm font-bold text-[var(--accent)]"
+            />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-bold text-[var(--text-strong)]">{row.name}</p>
               <p className="truncate text-[11px] font-medium text-[var(--text-strong)]/50">

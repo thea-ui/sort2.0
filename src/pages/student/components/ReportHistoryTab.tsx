@@ -20,8 +20,9 @@ import {
   Map as MapIcon,
   Maximize2,
   Inbox,
+  Camera,
 } from 'lucide-react';
-import { Report, SystemSettings } from '../../../types';
+import { Report, Offense, SystemSettings } from '../../../types';
 import {
   cleanReportTitle,
   cleanLocationName,
@@ -31,8 +32,15 @@ import {
 } from '../../../utils/reportUtils';
 import { formatDateTime } from '../../../utils/dateFormat';
 import { materialLabel } from '../../../utils/materials';
+import {
+  findReportOffense,
+  offenseConsequence,
+  offenseLevelText,
+} from '../../../utils/reportOffense';
 import { PhotoLightbox } from '../../../components/common/PhotoLightbox';
 import { EvidenceThumbnail } from '../../../components/common/EvidenceImage';
+import { ModalPortal } from '../../../components/common/ModalPortal';
+import { useBackgroundScrollLock } from '../../../components/ui/Dialog';
 import { ReportLocationMiniMap } from '../../../components/map/ReportLocationMiniMap';
 import { useReportPhoto } from '../../../hooks/useReportPhoto';
 import { StudentPageHeader, studentPage } from './ui/StudentPrimitives';
@@ -42,6 +50,7 @@ type StatusFilter = 'All' | DisplayStatus;
 
 interface ReportHistoryTabProps {
   personalReports: Report[];
+  offenses?: Offense[];
   settings?: SystemSettings;
   CATEGORY_META?: any;
   URGENCY_META?: any;
@@ -50,6 +59,8 @@ interface ReportHistoryTabProps {
   categoryFilter?: string;
   setCategoryFilter?: (c: string) => void;
   showPoints?: boolean;
+  focusReportId?: string | null;
+  onFocusHandled?: () => void;
 }
 
 const STATUS_FILTERS: StatusFilter[] = [
@@ -182,15 +193,32 @@ const PointsChip: React.FC<{ report: Report; status: DisplayStatus }> = ({ repor
 
 export const ReportHistoryTab: React.FC<ReportHistoryTabProps> = ({
   personalReports,
+  offenses,
   statusFilter,
   setStatusFilter,
   categoryFilter,
   showPoints = true,
+  focusReportId,
+  onFocusHandled,
 }) => {
   const [localStatusFilter, setLocalStatusFilter] = useState<StatusFilter>('All');
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const selectedPhotoSrc = useReportPhoto(selectedReport?.photoUrl, selectedReport?.imageUrl);
+
+  // Deep-link contract for the Home offense strip: once the target report is
+  // present, open its full record and release the one-shot focus request.
+  useEffect(() => {
+    if (!focusReportId) return;
+    const target = personalReports.find((report) => report.id === focusReportId);
+    if (!target) return;
+    setSelectedReport(target);
+    onFocusHandled?.();
+  }, [focusReportId, personalReports, onFocusHandled]);
+
+  // Behind the app shell, the fixed overlay used to be trapped in the content
+  // stacking context; keep the document scroll locked while it is open.
+  useBackgroundScrollLock(Boolean(selectedReport));
 
   // The inline detail modal has no Dialog primitive: support Escape like the
   // rest of the app so keyboard users can dismiss it.
@@ -398,6 +426,9 @@ export const ReportHistoryTab: React.FC<ReportHistoryTabProps> = ({
         const lng = selectedReport.coordinates?.lng || 120.9850;
         const ds = getDisplayStatus(selectedReport.status, selectedReport.title, selectedReport.isVerified);
         const meta = STATUS_META[ds];
+        const reportOffense = findReportOffense(selectedReport.id, offenses);
+        const offenseLevel = reportOffense ? offenseLevelText(reportOffense, offenses) : null;
+        const consequence = reportOffense ? offenseConsequence(reportOffense) : null;
         const freeText = stripReportTags(selectedReport.description);
         const materials = getMaterials(selectedReport.description);
         const totalPoints = selectedReport.pointsAwarded ?? 0;
@@ -447,121 +478,180 @@ export const ReportHistoryTab: React.FC<ReportHistoryTabProps> = ({
           selectedReport.description.toLowerCase().includes('[scattered debris pin]');
 
         return (
-          <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-3 animate-fade-in sm:p-6"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Report details"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setSelectedReport(null);
-            }}
-          >
-            <div className="relative flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[var(--primary)]/10 bg-white shadow-2xl">
+          <ModalPortal>
+            <div
+              className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/60 p-2.5 animate-fade-in sm:p-6"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Report details"
+              data-testid="report-detail-overlay"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setSelectedReport(null);
+              }}
+            >
+              <div
+                data-testid="report-detail-panel"
+                className="relative flex max-h-[calc(100dvh-1.25rem)] w-full max-w-xl min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--primary)]/10 bg-white shadow-2xl sm:max-h-[90dvh]"
+              >
 
-              <div className="flex shrink-0 items-start gap-3 border-b border-[var(--primary)]/10 px-4 py-3.5 sm:px-6 sm:py-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)]/15 text-[var(--accent)] sm:h-11 sm:w-11">
-                  <Eye size={20} />
+              <div className="flex shrink-0 items-start gap-3 border-b border-[var(--primary)]/10 px-4 py-3.5 sm:px-6">
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    ds === 'Dismissed' || ds === 'Expired'
+                      ? 'bg-[var(--danger)]/10 text-[var(--danger)]'
+                      : 'bg-[var(--accent)]/10 text-[var(--accent)]'
+                  }`}
+                >
+                  <Eye size={19} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                  <h3 className="line-clamp-2 text-[15px] font-heading font-black leading-snug text-[var(--text-strong)] sm:text-base">
+                    {cleanReportTitle(selectedReport.title)}
+                  </h3>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-wide ${meta.badge}`}>
+                      {ds}
+                    </span>
+                    <span className="text-[10px] font-bold text-[var(--text-strong)]/50">
+                      {getDisplayCategory(selectedReport.description)}
+                    </span>
                     <span
-                      className="max-w-[45%] truncate rounded-full bg-[var(--primary)] px-2 py-0.5 font-mono text-[9px] font-bold text-white sm:max-w-[170px]"
+                      className="max-w-[45%] truncate font-mono text-[9.5px] font-bold text-[var(--text-strong)]/30 sm:max-w-[170px]"
                       title={selectedReport.id}
                     >
                       #{selectedReport.id.slice(0, 8)}
                     </span>
-                    <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-black uppercase ${meta.badge}`}>
-                      {ds}
-                    </span>
-                    <span className="shrink-0 rounded-full border border-[var(--primary)]/15 bg-[var(--primary)]/[0.04] px-2 py-0.5 text-[9px] font-black uppercase text-[var(--text-strong)]/60">
-                      {getDisplayCategory(selectedReport.description)}
-                    </span>
                   </div>
-                  <h3 className="line-clamp-2 text-sm font-heading font-black leading-snug text-[var(--text-strong)] sm:text-base">
-                    {cleanReportTitle(selectedReport.title)}
-                  </h3>
                 </div>
                 <button
                   onClick={() => setSelectedReport(null)}
                   aria-label="Close report details"
-                  className="-mr-1 shrink-0 cursor-pointer rounded-full p-2 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+                  className="-mr-1 shrink-0 cursor-pointer rounded-full p-2 text-[var(--text-strong)]/35 transition-colors hover:bg-[var(--primary)]/[0.06] hover:text-[var(--text-strong)]/70"
                 >
                   <X size={18} />
                 </button>
               </div>
 
-              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
-                {/* Location Banner */}
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 p-3.5 shadow-xs">
-                  <div className="min-w-0">
-                    <span className="block text-[10px] font-black uppercase tracking-wider text-[var(--accent)]">Target Location</span>
-                    <h4 className="mt-0.5 break-words text-base font-heading font-black leading-tight text-[var(--text-strong)] sm:text-lg">
+              <div className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+                {/* Report details */}
+                <section className="grid grid-cols-2 divide-x divide-[var(--primary)]/10 overflow-hidden rounded-2xl border border-[var(--primary)]/10 bg-white">
+                  <div className="min-w-0 p-3.5">
+                    <span className="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-[var(--text-strong)]/40">
+                      <MapPin size={12} /> Location
+                    </span>
+                    <p className="mt-1 break-words text-[12.5px] font-extrabold leading-snug text-[var(--text-strong)]">
                       {cleanLocationName(selectedReport.locationName)}
-                    </h4>
+                    </p>
                     {isScattered && (
-                      <span className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[var(--accent)]/30 bg-white/90 px-2.5 py-0.5 font-mono text-[11px] font-bold text-gray-700">
-                        <Navigation size={10} className="text-[var(--accent)]" /> Grid [{lat.toFixed(4)}, {lng.toFixed(4)}]
+                      <span className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[var(--accent)]/25 bg-[var(--accent)]/5 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[var(--text-strong)]/60">
+                        <Navigation size={9} className="text-[var(--accent)]" /> Grid [{lat.toFixed(4)}, {lng.toFixed(4)}]
                       </span>
                     )}
                   </div>
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-xs">
-                    <MapPin size={22} />
+                  <div className="min-w-0 p-3.5">
+                    <span className="flex items-center gap-1.5 text-[9.5px] font-black uppercase tracking-[0.12em] text-[var(--text-strong)]/40">
+                      <Clock size={12} /> Submitted
+                    </span>
+                    <p className="mt-1 text-[12.5px] font-extrabold leading-snug text-[var(--text-strong)]">
+                      {getReportTimeMs(selectedReport) > 0
+                        ? formatDateTime(getReportTimeMs(selectedReport))
+                        : 'Unknown time'}
+                    </p>
                   </div>
-                </div>
+                </section>
 
                 {/* Mini-map if Scattered Debris */}
                 {isScattered && (
-                  <div className="space-y-1.5 pt-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--text-strong)]">
-                      <span className="flex items-center gap-1">
-                        <MapIcon size={14} className="text-[var(--accent)]" />
-                        <span>Pinned Location Map:</span>
-                      </span>
-                      <span className="flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-mono text-[10px] font-bold text-gray-700">
-                        <Navigation size={11} className="text-[var(--accent)]" /> Grid [{lat.toFixed(4)}, {lng.toFixed(4)}]
-                      </span>
-                    </div>
-
+                  <section className="space-y-1.5">
+                    <h4 className="flex items-center gap-1.5 px-1 text-[9.5px] font-black uppercase tracking-[0.12em] text-[var(--text-strong)]/40">
+                      <MapIcon size={12} className="text-[var(--accent)]" /> Pinned location
+                    </h4>
                     <ReportLocationMiniMap lat={lat} lng={lng} heightClassName="h-[200px]" />
-                  </div>
+                  </section>
                 )}
 
-                {/* Dismissed / Expired Notice */}
+                {/* Dismissed / Expired outcome */}
                 {(ds === 'Dismissed' || ds === 'Expired') && (
-                  <div
-                    className={`flex items-start gap-3 rounded-2xl p-4 ${
-                      ds === 'Dismissed' ? 'border border-rose-200 bg-rose-50' : 'border border-amber-200 bg-amber-50'
+                  <section
+                    className={`overflow-hidden rounded-2xl border bg-white ${
+                      ds === 'Dismissed' ? 'border-[var(--danger)]/25' : 'border-[var(--warning)]/30'
                     }`}
                   >
-                    {ds === 'Dismissed' ? (
-                      <AlertCircle size={18} className="mt-0.5 shrink-0 text-rose-500" />
-                    ) : (
-                      <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-500" />
-                    )}
-                    <div>
-                      <p className={`text-sm font-bold ${ds === 'Dismissed' ? 'text-rose-800' : 'text-amber-800'}`}>
-                        {ds === 'Dismissed' ? 'This report was marked as invalid' : 'This report expired before collection'}
-                      </p>
-                      <p className={`mt-0.5 text-xs ${ds === 'Dismissed' ? 'text-rose-600' : 'text-amber-700'}`}>
-                        {ds === 'Dismissed'
-                          ? 'Admin determined this report was false or improper. A warning has been logged to your account.'
-                          : 'No MRF collection happened within the reporting window. Submit a fresh report if the issue persists.'}
-                      </p>
+                    <div
+                      className={`flex items-start gap-3 px-4 py-3 ${
+                        ds === 'Dismissed' ? 'bg-[var(--danger)]/5' : 'bg-[var(--warning)]/5'
+                      }`}
+                    >
+                      <span
+                        className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${
+                          ds === 'Dismissed'
+                            ? 'bg-[var(--danger)]/10 text-[var(--danger)]'
+                            : 'bg-[var(--warning)]/10 text-[var(--warning-strong)]'
+                        }`}
+                      >
+                        {ds === 'Dismissed' ? <AlertCircle size={15} /> : <AlertTriangle size={15} />}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`text-[13px] font-extrabold leading-snug ${
+                            ds === 'Dismissed' ? 'text-[var(--danger-strong)]' : 'text-[var(--warning-strong)]'
+                          }`}
+                        >
+                          {ds === 'Dismissed' ? 'This report was marked as invalid' : 'This report expired before collection'}
+                        </p>
+                        <p className="mt-0.5 text-[11px] font-medium leading-relaxed text-[var(--text-strong)]/55">
+                          {ds === 'Dismissed'
+                            ? 'Admin determined this report was false or improper.'
+                            : 'No MRF collection happened within the reporting window. Submit a fresh report if the issue persists.'}
+                        </p>
+                      </div>
                     </div>
-                  </div>
+
+                    {ds === 'Dismissed' && reportOffense && (
+                      <dl className="divide-y divide-[var(--primary)]/10 border-t border-[var(--danger)]/15 px-4 text-[11.5px]">
+                        <div className="flex items-start justify-between gap-4 py-2.5">
+                          <dt className="font-semibold text-[var(--text-strong)]/50">Offense level</dt>
+                          <dd className="text-right font-extrabold text-[var(--danger-strong)]">{offenseLevel}</dd>
+                        </div>
+                        <div className="flex items-start justify-between gap-4 py-2.5">
+                          <dt className="shrink-0 font-semibold text-[var(--text-strong)]/50">Consequence</dt>
+                          <dd className="min-w-0 break-words text-right font-extrabold text-[var(--danger-strong)]">
+                            {consequence}
+                          </dd>
+                        </div>
+                        {reportOffense.description && (
+                          <div className="py-2.5">
+                            <dt className="font-semibold text-[var(--text-strong)]/50">Admin note</dt>
+                            <dd className="mt-1 italic leading-relaxed text-[var(--text-strong)]/65">
+                              &ldquo;{reportOffense.description}&rdquo;
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+                    )}
+
+                    {ds === 'Dismissed' && !reportOffense && (
+                      <p className="border-t border-[var(--danger)]/15 px-4 py-2.5 text-[11px] font-medium text-[var(--text-strong)]/55">
+                        A warning has been logged to your account.
+                      </p>
+                    )}
+                  </section>
                 )}
 
-                {/* Photo Evidence & Notes */}
-                <div className="space-y-2">
-                  {selectedPhotoSrc && (
+                {/* Photo Evidence */}
+                {selectedPhotoSrc && (
+                  <section className="space-y-1.5">
+                    <h4 className="flex items-center gap-1.5 px-1 text-[9.5px] font-black uppercase tracking-[0.12em] text-[var(--text-strong)]/40">
+                      <Camera size={12} className="text-[var(--accent)]" /> Photo evidence
+                    </h4>
                     <button
                       type="button"
                       onClick={() => setLightboxSrc(selectedPhotoSrc)}
-                      className="group relative block h-40 w-full cursor-zoom-in overflow-hidden rounded-2xl border border-gray-200 bg-gray-100 shadow-inner sm:h-52"
+                      className="group relative block h-40 w-full cursor-zoom-in overflow-hidden rounded-2xl border border-[var(--primary)]/10 bg-[var(--primary)]/[0.03] sm:h-52"
                     >
                       <img src={selectedPhotoSrc} alt="Waste evidence" className="h-full w-full object-cover" />
                       <span className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-lg bg-black/70 px-2.5 py-1 font-mono text-[10px] text-white backdrop-blur-xs">
-                        <Maximize2 size={11} /> Tap to view full screen
+                        <Maximize2 size={11} /> Tap to view full size
                       </span>
                       <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition-colors group-hover:bg-black/20">
                         <span className="rounded-full bg-black/60 p-2.5 text-white opacity-0 transition-opacity group-hover:opacity-100">
@@ -569,19 +659,24 @@ export const ReportHistoryTab: React.FC<ReportHistoryTabProps> = ({
                         </span>
                       </span>
                     </button>
-                  )}
+                  </section>
+                )}
 
-                  <div className="space-y-1.5 rounded-2xl border border-gray-200 bg-gray-50 p-3.5">
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Report Notes</span>
-                    <p className="text-xs font-medium italic leading-relaxed text-gray-700">
-                      {freeText ? `\u201C${freeText}\u201D` : 'No additional notes were provided.'}
+                {/* Notes & materials */}
+                <section className="space-y-1.5">
+                  <h4 className="flex items-center gap-1.5 px-1 text-[9.5px] font-black uppercase tracking-[0.12em] text-[var(--text-strong)]/40">
+                    <FileText size={12} className="text-[var(--accent)]" /> Notes &amp; materials
+                  </h4>
+                  <div className="rounded-2xl border border-[var(--primary)]/10 bg-white p-3.5">
+                    <p className="text-[11.5px] font-medium leading-relaxed text-[var(--text-strong)]/65">
+                      {freeText || 'No additional notes were provided.'}
                     </p>
                     {materials.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      <div className="flex flex-wrap gap-1.5 border-t border-[var(--primary)]/10 pt-2.5">
                         {materials.map((m) => (
                           <span
                             key={m}
-                            className="rounded-md border border-[var(--accent)]/25 bg-[var(--accent)]/10 px-2 py-0.5 text-[10px] font-bold text-[var(--accent)]"
+                            className="rounded-md border border-[var(--accent)]/25 bg-[var(--accent)]/10 px-2 py-0.5 text-[10px] font-bold text-[var(--accent-dark)]"
                           >
                             {m}
                           </span>
@@ -589,24 +684,24 @@ export const ReportHistoryTab: React.FC<ReportHistoryTabProps> = ({
                       </div>
                     )}
                   </div>
-                </div>
+                </section>
 
                 {/* Points breakdown — rank bonus + material bonus */}
                 {hasPointBreakdown && (
-                  <div className="space-y-2 rounded-2xl border border-[var(--gold)]/25 bg-[var(--gold)]/5 p-3.5">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-[var(--gold-strong)]">
-                        Points Earned
+                  <section className="overflow-hidden rounded-2xl border border-[var(--gold)]/25 bg-white">
+                    <div className="flex items-center justify-between gap-3 bg-[var(--gold)]/5 px-4 py-3">
+                      <span className="text-[9.5px] font-black uppercase tracking-[0.12em] text-[var(--gold-strong)]">
+                        Points earned
                       </span>
-                      <span className="font-heading text-lg font-black text-[var(--text-strong)]">
+                      <span className="font-heading text-base font-black text-[var(--text-strong)]">
                         +{totalPoints} pts
                       </span>
                     </div>
                     {(rankPoints > 0 || materialPoints > 0) && (
-                      <div className="space-y-1 border-t border-[var(--gold)]/20 pt-2">
+                      <div className="divide-y divide-[var(--primary)]/10 border-t border-[var(--gold)]/15 px-4 text-[11px]">
                         {rankPoints > 0 && (
-                          <div className="flex items-center justify-between gap-3 text-[11px]">
-                            <span className="font-semibold text-[var(--text-strong)]/60">
+                          <div className="flex items-center justify-between gap-3 py-2">
+                            <span className="font-semibold text-[var(--text-strong)]/55">
                               {selectedReport.reporterRank ? `${rankOrdinal} reporter bonus` : 'Reporter bonus'}
                             </span>
                             <span className="font-bold text-[var(--text-strong)]">+{rankPoints} pts</span>
@@ -614,16 +709,16 @@ export const ReportHistoryTab: React.FC<ReportHistoryTabProps> = ({
                         )}
                         {materialRows.length > 0
                           ? materialRows.map((row) => (
-                              <div key={row.label} className="flex items-center justify-between gap-3 text-[11px]">
-                                <span className="min-w-0 truncate font-semibold text-[var(--text-strong)]/60">
+                              <div key={row.label} className="flex items-center justify-between gap-3 py-2">
+                                <span className="min-w-0 truncate font-semibold text-[var(--text-strong)]/55">
                                   {row.label} bonus
                                 </span>
                                 <span className="shrink-0 font-bold text-[var(--text-strong)]">+{row.points} pts</span>
                               </div>
                             ))
                           : materialPoints > 0 && (
-                              <div className="flex items-center justify-between gap-3 text-[11px]">
-                                <span className="min-w-0 truncate font-semibold text-[var(--text-strong)]/60">
+                              <div className="flex items-center justify-between gap-3 py-2">
+                                <span className="min-w-0 truncate font-semibold text-[var(--text-strong)]/55">
                                   {materialSummary} bonus
                                 </span>
                                 <span className="shrink-0 font-bold text-[var(--text-strong)]">+{materialPoints} pts</span>
@@ -631,7 +726,7 @@ export const ReportHistoryTab: React.FC<ReportHistoryTabProps> = ({
                             )}
                       </div>
                     )}
-                  </div>
+                  </section>
                 )}
               </div>
 
@@ -644,8 +739,9 @@ export const ReportHistoryTab: React.FC<ReportHistoryTabProps> = ({
                 </button>
               </div>
 
+              </div>
             </div>
-          </div>
+          </ModalPortal>
         );
       })()}
 

@@ -45,6 +45,7 @@ async function run() {
       assert(manifest.id === '/', 'manifest id must be /');
       assert(manifest.start_url === '/', 'start_url must be /');
       assert(manifest.scope === '/', 'scope must be /');
+      assert(manifest.short_name === 'SORT', 'portal short_name must be SORT');
       assert(manifest.display === 'standalone', 'display must be standalone');
       assert(/^#[0-9a-f]{6}$/i.test(manifest.theme_color), 'theme_color must be hex');
       assert(Array.isArray(manifest.icons) && manifest.icons.length >= 2, 'icons missing');
@@ -59,6 +60,27 @@ async function run() {
       record('manifest fields are installable', true, `${manifest.name} / ${manifest.short_name}`);
     } catch (error) {
       record('manifest fields are installable', false, error.message);
+    }
+
+    for (const role of [
+      { key: 'admin', id: '/admin', startUrl: '/admin', shortName: 'SORT - ADMIN' },
+      { key: 'mrf', id: '/mrf', startUrl: '/mrf', shortName: 'SORT - MRF' },
+    ]) {
+      try {
+        const response = await fetch(
+          `${baseUrl}/api/settings/public/manifest.webmanifest?role=${role.key}`
+        );
+        assert(response.status === 200, `manifest HTTP ${response.status}`);
+        const roleManifest = await response.json();
+        assert(roleManifest.id === role.id, `id must be ${role.id}`);
+        assert(roleManifest.start_url === role.startUrl, `start_url must be ${role.startUrl}`);
+        assert(roleManifest.scope === '/', 'scope must stay /');
+        assert(roleManifest.short_name === role.shortName, `short_name must be ${role.shortName}`);
+        assert(roleManifest.display === 'standalone', 'display must be standalone');
+        record(`manifest ${role.key} has its own install identity`, true, `${roleManifest.id} / ${roleManifest.short_name}`);
+      } catch (error) {
+        record(`manifest ${role.key} has its own install identity`, false, error.message);
+      }
     }
 
     const iconEntries = manifest.icons
@@ -96,7 +118,8 @@ async function run() {
     const response = await fetch(`${baseUrl}/`);
     const html = await response.text();
     assert(response.status === 200, `GET / HTTP ${response.status}`);
-    assert(html.includes('/api/settings/public/manifest.webmanifest'), 'manifest link missing from HTML');
+    assert(html.includes('id="sort-pwa-manifest"'), 'role manifest link missing from HTML');
+    assert(html.includes('?role='), 'role manifest resolver missing from HTML');
     assert(html.includes('rel="apple-touch-icon"'), 'apple-touch-icon missing from HTML');
     assert(html.includes('name="theme-color"'), 'theme-color missing from HTML');
     record('root HTML carries install metadata', true);

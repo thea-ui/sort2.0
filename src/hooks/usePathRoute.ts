@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
+import {
+  applyPwaDocumentIdentity,
+  normalizePwaPath,
+  resolvePwaAppRole,
+} from '../pwa/appRole';
 
 export type AppRoute = 'landing' | 'admin-login' | 'mrf-login' | 'report-print';
 
@@ -10,7 +15,7 @@ const ROUTE_PATHS: Record<AppRoute, string> = {
 };
 
 export function normalizePath(pathname: string): string {
-  return pathname.toLowerCase().replace(/\/+$/, '') || '/';
+  return normalizePwaPath(pathname);
 }
 
 export function routeFromPath(pathname: string): AppRoute {
@@ -24,12 +29,21 @@ export function routeFromPath(pathname: string): AppRoute {
 /**
  * Path-based routing for the portal entry points: `/admin` and `/mrf` are
  * shareable, refresh-safe URLs; everything else falls back to the landing page.
+ *
+ * Each role entry also carries a distinct install identity. Crossing an
+ * identity boundary must be a full navigation so the document boots with the
+ * correct manifest instead of swapping it after load.
  */
 export function usePathRoute(): { route: AppRoute; navigate: (route: string) => void } {
   const [route, setRoute] = useState<AppRoute>(() => routeFromPath(window.location.pathname));
 
   useEffect(() => {
-    const handlePopState = () => setRoute(routeFromPath(window.location.pathname));
+    applyPwaDocumentIdentity(window.location.pathname);
+
+    const handlePopState = () => {
+      setRoute(routeFromPath(window.location.pathname));
+      applyPwaDocumentIdentity(window.location.pathname);
+    };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
@@ -40,7 +54,14 @@ export function usePathRoute(): { route: AppRoute; navigate: (route: string) => 
     if (next === 'dashboard') return;
     const target = ROUTE_PATHS[next as AppRoute] ?? ROUTE_PATHS.landing;
     if (normalizePath(window.location.pathname) !== target) {
+      const currentRole = resolvePwaAppRole(window.location.pathname);
+      const targetRole = resolvePwaAppRole(target);
+      if (currentRole !== targetRole) {
+        window.location.assign(target);
+        return;
+      }
       window.history.pushState({}, '', target);
+      applyPwaDocumentIdentity(target);
     }
     setRoute(routeFromPath(target));
   }, []);

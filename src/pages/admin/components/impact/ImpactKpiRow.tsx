@@ -5,7 +5,7 @@ import { KpiCard } from '../../../../components/layout/KpiCard';
 interface ImpactKpiRowProps {
   totalReportsCount: number;
   studentReportsCount: number;
-  teacherReportsCount: number;
+  staffReportsCount: number;
   collectedCount: number;
   pendingCount: number;
   topGradeKey: string;
@@ -24,7 +24,7 @@ interface ImpactKpiRowProps {
 export const ImpactKpiRow: React.FC<ImpactKpiRowProps> = ({
   totalReportsCount,
   studentReportsCount,
-  teacherReportsCount,
+  staffReportsCount,
   collectedCount,
   pendingCount,
   topGradeKey,
@@ -43,7 +43,7 @@ export const ImpactKpiRow: React.FC<ImpactKpiRowProps> = ({
         <>
           <span>{studentReportsCount} Student</span>
           <span aria-hidden="true" className="text-[var(--text-strong)]/25">•</span>
-          <span>{teacherReportsCount} Teacher</span>
+          <span>{staffReportsCount} Staff</span>
         </>
       }
     />

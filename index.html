@@ -3,13 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/SORT_LOGO.png" />
-    <link rel="manifest" href="/api/settings/public/manifest.webmanifest" />
+    <link rel="manifest" id="sort-pwa-manifest" />
     <link rel="apple-touch-icon" href="/api/settings/public/apple-touch-icon.png" />
     <meta name="theme-color" content="#00271D" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="SORT" />
+    <script>
+      (function () {
+        try {
+          var path = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+          var role = path === '/admin' ? 'admin' : path === '/mrf' ? 'mrf' : 'portal';
+          var manifestUrl = '/api/settings/public/manifest.webmanifest';
+          var link = document.getElementById('sort-pwa-manifest');
+          if (link) {
+            link.setAttribute('href', role === 'portal' ? manifestUrl : manifestUrl + '?role=' + role);
+          }
+          var appTitle = role === 'admin' ? 'SORT - ADMIN' : role === 'mrf' ? 'SORT - MRF' : 'SORT';
+          var titleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+          if (titleMeta) titleMeta.setAttribute('content', appTitle);
+        } catch (e) {}
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>S.O.R.T. — Smart Operational Recovery & Tracking</title>
     <script>

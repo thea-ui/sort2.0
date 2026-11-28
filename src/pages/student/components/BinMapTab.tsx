@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { Fragment, useState, useMemo } from 'react';
 import {
   MapPin,
   Trash2,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Bin, Report } from '../../../types';
 import { CampusMapFrame } from '../../../components/map/CampusMapFrame';
+import { MapPinPopover } from '../../../components/map/MapPinPopover';
 import { StudentPageHeader, studentPage } from './ui/StudentPrimitives';
 
 interface BinMapTabProps {
@@ -241,7 +242,7 @@ export const BinMapTab: React.FC<BinMapTabProps> = ({
               corners, while station popovers must be able to escape the box. */}
           <div
             data-testid="bin-map-container"
-            className="relative flex h-[clamp(220px,26svh,280px)] w-full items-center justify-center rounded-xl border border-[var(--primary)]/15 bg-[var(--background)]/50 sm:h-[clamp(300px,46svh,460px)] xl:h-[clamp(300px,52svh,560px)]"
+            className="relative flex h-[clamp(280px,40svh,460px)] w-full items-center justify-center rounded-xl border border-[var(--primary)]/15 bg-[var(--background)]/50 sm:h-[clamp(300px,46svh,460px)] xl:h-[clamp(300px,52svh,560px)]"
           >
             {/* ATLAS base map (falls back to the uploaded blueprint, then vector grid) */}
             <CampusMapFrame
@@ -288,55 +289,50 @@ export const BinMapTab: React.FC<BinMapTabProps> = ({
               const isPopoverOpen = activePopoverStation === station.locationName;
               const hasReportedFull = station.slots.some(s => s.statusState === 'REPORTED_FULL' || s.statusState === 'DISPATCHED');
 
-              // Boundary Auto-Adjust Logic
-              // Popovers hold up to 4 streams (~170px tall): only open below
-              // the pin when the pin is in the top 40% of the map.
-              const isNearTopEdge = pctY < 40;
-              const isNearLeftEdge = pctX < 25;
-              const isNearRightEdge = pctX > 75;
-
-              const verticalPosClass = isNearTopEdge ? 'top-12' : 'bottom-12';
-              const horizontalPosClass = isNearLeftEdge
-                ? 'left-0 translate-x-0'
-                : isNearRightEdge
-                ? 'right-0 translate-x-0'
-                : 'left-1/2 -translate-x-1/2';
-
               return (
-                <div key={station.locationName} style={{ left: `${pctX}%`, top: `${pctY}%` }} className="absolute">
-                  {/* Circular Button */}
-                  <button
-                    type="button"
-                    data-testid="station-pin"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleSelectStation(station);
-                      setActivePopoverStation(isPopoverOpen ? null : station.locationName);
-                    }}
-                    className={`relative -translate-x-1/2 -translate-y-1/2 h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer shadow-md border-2 ${
-                      isSel
-                        ? 'bg-[var(--accent)] border-white text-white ring-4 ring-[var(--accent)]/30 scale-110 z-30'
-                        : 'bg-white border-[var(--primary)]/20 text-[var(--text-strong)] hover:border-[var(--accent)] hover:text-[var(--accent)] hover:scale-110 z-10'
-                    }`}
-                    title={station.locationName}
-                  >
-                    <Trash2 size={18} strokeWidth={2} />
-                    {hasReportedFull && (
-                      <span className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-[#FF5722] border-2 border-white animate-pulse shadow-xs" title="Station has bin pending pick up" />
-                    )}
-                  </button>
+                <Fragment key={station.locationName}>
+                  <div style={{ left: `${pctX}%`, top: `${pctY}%` }} className="absolute">
+                    {/* Circular Button */}
+                    <button
+                      type="button"
+                      data-testid="station-pin"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSelectStation(station);
+                        setActivePopoverStation(isPopoverOpen ? null : station.locationName);
+                      }}
+                      className={`relative -translate-x-1/2 -translate-y-1/2 h-10 w-10 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer shadow-md border-2 ${
+                        isSel
+                          ? 'bg-[var(--accent)] border-white text-white ring-4 ring-[var(--accent)]/30 scale-110 z-30'
+                          : 'bg-white border-[var(--primary)]/20 text-[var(--text-strong)] hover:border-[var(--accent)] hover:text-[var(--accent)] hover:scale-110 z-10'
+                      }`}
+                      title={station.locationName}
+                    >
+                      <Trash2 size={18} strokeWidth={2} />
+                      {hasReportedFull && (
+                        <span className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-[#FF5722] border-2 border-white animate-pulse shadow-xs" title="Station has bin pending pick up" />
+                      )}
+                    </button>
+                  </div>
 
                   {/* Auto-Adjust Popover */}
-                  {(isPopoverOpen || (isSel && activePopoverStation === station.locationName)) && (
-                    <div className={`absolute z-40 bg-white/95 backdrop-blur-md rounded-2xl p-2.5 shadow-xl border border-gray-200 w-56 text-left animate-fade-in ${verticalPosClass} ${horizontalPosClass}`}>
-                      <div className="flex items-center justify-between border-b border-gray-100 pb-1.5 mb-1.5">
-                        <p className="text-[10px] font-extrabold text-[var(--text-strong)] truncate max-w-[150px]">
+                  {isPopoverOpen && (
+                    <MapPinPopover
+                      x={pctX}
+                      y={pctY}
+                      width={224}
+                      gap={28}
+                      className="rounded-2xl border border-gray-200 bg-white/95 p-2.5 text-left shadow-xl backdrop-blur-md animate-fade-in"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-gray-100 pb-1.5 mb-1.5">
+                        <p className="text-[10px] font-extrabold text-[var(--text-strong)] truncate">
                           {station.locationName}
                         </p>
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); setActivePopoverStation(null); }}
-                          className="text-gray-400 hover:text-gray-600 cursor-pointer p-0.5"
+                          className="shrink-0 text-gray-400 hover:text-gray-600 cursor-pointer p-0.5"
+                          aria-label={`Close ${station.locationName} details`}
                         >
                           <X size={12} />
                         </button>
@@ -352,7 +348,7 @@ export const BinMapTab: React.FC<BinMapTabProps> = ({
                               key={slot.type}
                               className="w-full p-2 rounded-xl border flex items-center justify-between text-left bg-gray-50 border-gray-100"
                             >
-                              <div className="flex items-center gap-2 truncate">
+                              <div className="flex min-w-0 items-center gap-2 truncate">
                                 <div className={`h-5 w-5 rounded-lg text-white flex items-center justify-center shrink-0 ${!slot.isAvailable ? 'bg-amber-500' : meta.bg}`}>
                                   <Icon size={11} />
                                 </div>
@@ -379,9 +375,9 @@ export const BinMapTab: React.FC<BinMapTabProps> = ({
                           );
                         })}
                       </div>
-                    </div>
+                    </MapPinPopover>
                   )}
-                </div>
+                </Fragment>
               );
             })}
             </CampusMapFrame>

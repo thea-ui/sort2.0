@@ -1,8 +1,9 @@
 import React from 'react';
 import { LogOut } from 'lucide-react';
 import { User } from '../../types';
-import { ROLE_LABELS, getInitials } from '../../utils/userDisplay';
+import { ROLE_LABELS } from '../../utils/userDisplay';
 import { InstallAppMenuItem } from '../pwa/InstallAppMenuItem';
+import { UserAvatar } from './UserAvatar';
 
 interface ProfileMenuProps {
   user: User;
@@ -16,9 +17,12 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ user, onClose, onLogou
     <div className="w-64 max-w-[calc(100vw-2rem)] bg-white border border-gray-200 rounded-2xl shadow-xl overflow-hidden">
       {/* Account Header */}
       <div className="flex items-center gap-3 px-4 py-3.5 border-b border-gray-100">
-        <div className="h-10 w-10 shrink-0 rounded-full bg-[var(--accent)] text-white font-black flex items-center justify-center text-xs">
-          {getInitials(user.name)}
-        </div>
+        <UserAvatar
+          userId={user.id}
+          name={user.name}
+          self
+          className="h-10 w-10 bg-[var(--accent)] text-white font-black text-xs"
+        />
         <div className="min-w-0">
           <p className="text-[13px] font-black uppercase leading-tight text-[var(--text-strong)] truncate">{user.name}</p>
           <p className="text-[11px] font-bold leading-tight text-[var(--accent)]">{ROLE_LABELS[user.role]}</p>
@@ -27,9 +31,7 @@ export const ProfileMenu: React.FC<ProfileMenuProps> = ({ user, onClose, onLogou
       </div>
 
       <div className="p-1.5">
-        {showInstall && (
-          <InstallAppMenuItem onAfterClick={onClose} cardUserId={user.id} hideOnDesktop />
-        )}
+        {showInstall && <InstallAppMenuItem onAfterClick={onClose} hideOnDesktop />}
         {/* Passwords are managed by EnrollPro, so the menu only offers sign out. */}
         <button
           type="button"

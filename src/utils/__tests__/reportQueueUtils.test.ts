@@ -6,6 +6,7 @@ import {
   getCategoryLabel,
   getQueueReportTimeMs,
   groupReportsByLocation,
+  hasFacultyReporter,
   isAssetReport,
   isSameLocalDay,
 } from '../reportQueueUtils';
@@ -54,6 +55,32 @@ describe('isAssetReport', () => {
 
   it('rejects plain waste reports', () => {
     expect(isAssetReport({ reportType: 'WASTE', description: 'Plastic bottles' })).toBe(false);
+  });
+});
+
+describe('hasFacultyReporter', () => {
+  it('detects staff roles on the report payload', () => {
+    expect(hasFacultyReporter({ reporterRole: 'teacher' })).toBe(true);
+    expect(hasFacultyReporter({ reporterRole: 'admin' })).toBe(true);
+    expect(hasFacultyReporter({ reporterRole: 'mrf' })).toBe(true);
+  });
+
+  it('treats students as sanction-eligible', () => {
+    expect(hasFacultyReporter({ reporterRole: 'student' })).toBe(false);
+  });
+
+  it('falls back to the users directory for legacy reports', () => {
+    const users = [
+      { id: 'u-teacher', role: 'TEACHER' as const },
+      { id: 'u-student', role: 'STUDENT' as const },
+    ];
+    expect(hasFacultyReporter({ reporterId: 'u-teacher' }, users)).toBe(true);
+    expect(hasFacultyReporter({ reporterId: 'u-student' }, users)).toBe(false);
+  });
+
+  it('defaults to student treatment when the role is unknown', () => {
+    expect(hasFacultyReporter({ reporterId: 'missing' })).toBe(false);
+    expect(hasFacultyReporter({})).toBe(false);
   });
 });
 

@@ -209,6 +209,99 @@ test.describe('Bin Map base layer — ATLAS first', () => {
     await expect(page.getByText('Campus Stations', { exact: false })).toBeVisible();
   });
 
+  test('admin bin map popovers stay inside the map on a phone viewport', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const seeded = await seedSession(page, 'ADMIN');
+    test.skip(!seeded, 'no usable ADMIN test identity');
+
+    const edgeLocations = [
+      {
+        id: 'edge-left',
+        name: 'Grade 7 Academic Wing',
+        code: 'LOC-03',
+        status: 'Available',
+        x: 4,
+        y: 35,
+        streams: [
+          { type: 'BIODEGRADABLE', status: 'Available' },
+          { type: 'NON_BIODEGRADABLE', status: 'Available' },
+          { type: 'RECYCLABLE', status: 'Available' },
+        ],
+      },
+      {
+        id: 'edge-right',
+        name: 'Admin and Learning Commons',
+        code: 'LOC-01',
+        status: 'Available',
+        x: 96,
+        y: 65,
+        streams: [
+          { type: 'BIODEGRADABLE', status: 'Available' },
+          { type: 'NON_BIODEGRADABLE', status: 'Available' },
+          { type: 'RECYCLABLE', status: 'Available' },
+        ],
+      },
+    ];
+
+    await page.addInitScript((locations) => {
+      localStorage.setItem('sort_locations', JSON.stringify(locations));
+    }, edgeLocations);
+
+    // The signed-in sync overwrites the cached stations from the server, so the
+    // two edge stations must also be the API's authoritative list.
+    await page.route('**/api/settings/campus-locations', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(edgeLocations),
+          })
+        : route.continue(),
+    );
+
+    await mockAtlasMap(page, EMPTY_MAP_FIXTURE);
+    await mockAtlasImage(page, false);
+    await page.goto('/');
+    await page.getByTestId('mobile-bottom-nav').getByRole('button', { name: 'More navigation' }).click();
+    await page
+      .getByTestId('mobile-nav-sheet')
+      .getByRole('button', { name: 'Bin Map', exact: true })
+      .click();
+
+    const pins = page.getByTestId('campus-map-frame').getByTestId('station-pin');
+    await expect(pins).toHaveCount(2);
+
+    for (let index = 0; index < 2; index += 1) {
+      const pin = pins.nth(index);
+      await pin.click();
+      const popover = page.getByTestId('map-pin-popover');
+      await expect(popover).toBeVisible();
+
+      const bounds = await page.evaluate(() => {
+        const pop = document.querySelector('[data-testid="map-pin-popover"]')!.getBoundingClientRect();
+        const map = document.querySelector('[data-testid="campus-map-content"]')!.getBoundingClientRect();
+        return {
+          left: pop.left - map.left,
+          right: map.right - pop.right,
+          top: pop.top - map.top,
+          bottom: map.bottom - pop.bottom,
+        };
+      });
+
+      expect(bounds.left).toBeGreaterThanOrEqual(0);
+      expect(bounds.right).toBeGreaterThanOrEqual(0);
+      expect(bounds.top).toBeGreaterThanOrEqual(0);
+      expect(bounds.bottom).toBeGreaterThanOrEqual(0);
+
+      await pin.click();
+    }
+
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+  });
+
   test('MRF direct pickup map renders the ATLAS base and pin popovers', async ({ page }) => {
     const seeded = await seedSession(page, 'MRF');
     test.skip(!seeded, 'no usable MRF test identity');

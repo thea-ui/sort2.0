@@ -36,7 +36,11 @@ async function start(): Promise<void> {
   rescheduleAtlasSync().catch((err) => {
     console.error('[Worker] ATLAS scheduler failed to start:', err.message);
   });
-  startBrandingSyncScheduler();
+  if (process.env.BRANDING_SYNC_ENABLED === 'false') {
+    console.log('[Worker] EnrollPro branding sync disabled (BRANDING_SYNC_ENABLED=false)');
+  } else {
+    startBrandingSyncScheduler();
+  }
 
   console.log(`[Worker] Scheduler process running (pid ${process.pid})`);
 }

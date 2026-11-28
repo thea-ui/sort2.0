@@ -1,6 +1,7 @@
 import React from 'react';
 import { useMockData } from '../../hooks/useMockData';
 import { Trophy, Crown, Medal, Star } from 'lucide-react';
+import { UserAvatar } from '../common/UserAvatar';
 
 const RANK_CONFIGS = [
   { icon: Crown, badge: 'bg-gradient-to-br from-amber-400 to-yellow-600 text-white', ring: 'ring-amber-300', glow: 'shadow-amber-200/50', bar: 'bg-gradient-to-b from-amber-300 to-amber-500' },
@@ -26,16 +27,6 @@ function formatDisplayName(fullName: string): { last: string; firstWithInitial: 
     return { last: words[words.length - 1], firstWithInitial: `${words[0]} ${words[words.length - 1]?.charAt(0) || ''}.` };
   }
   return { last: fullName, firstWithInitial: '' };
-}
-
-function Initials({ name, size = 'text-xs' }: { name: string; size?: string }) {
-  const parts = name.split(',').map(p => p.trim());
-  if (parts.length >= 2) {
-    const last = parts[0]?.charAt(0) || '';
-    const first = parts[1]?.charAt(0) || '';
-    return <span className={size}>{last}{first}</span>;
-  }
-  return <span className={size}>{name.charAt(0)}</span>;
 }
 
 export const LeaderboardCard: React.FC = () => {
@@ -79,11 +70,11 @@ export const LeaderboardCard: React.FC = () => {
             <div key={user.id} className="flex flex-col items-center gap-2">
               {/* Avatar with glow */}
               <div className="relative">
-                <div
-                  className={`flex items-center justify-center rounded-full font-black text-white ring-2 shadow-lg ${cfg.ring} ${cfg.glow} ${getAvatarColor(user.name)} ${isFirst ? 'h-16 w-16 text-lg' : 'h-12 w-12 text-sm'}`}
-                >
-                  <Initials name={user.name} size={isFirst ? 'text-lg' : 'text-sm'} />
-                </div>
+                <UserAvatar
+                  userId={user.id}
+                  name={user.name}
+                  className={`font-black text-white ring-2 shadow-lg ${cfg.ring} ${cfg.glow} ${getAvatarColor(user.name)} ${isFirst ? 'h-16 w-16 text-lg' : 'h-12 w-12 text-sm'}`}
+                />
                 <div className={`absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-black ${cfg.badge}`}>
                   {rank === 0 ? <RankIcon size={12} strokeWidth={3} /> : rank + 1}
                 </div>
@@ -124,9 +115,11 @@ export const LeaderboardCard: React.FC = () => {
           return (
             <div key={user.id} className="flex items-center gap-3 px-5 py-3 hover:bg-gray-50/80 transition-colors">
               <span className="w-6 text-center text-xs font-black text-gray-300">#{rank + 1}</span>
-              <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-black text-white ${getAvatarColor(user.name)}`}>
-                <Initials name={user.name} size="text-[11px]" />
-              </div>
+              <UserAvatar
+                userId={user.id}
+                name={user.name}
+                className={`h-9 w-9 text-[11px] font-black text-white ${getAvatarColor(user.name)}`}
+              />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold text-gray-700">{firstWithInitial} <span className="text-gray-400">{last}</span></p>
               </div>

@@ -10,10 +10,9 @@ const CONFIG: PortalLoginConfig = {
   portal: 'ADMIN',
   badge: 'ADMIN',
   badgeClassName: 'bg-[var(--gold)]',
+  portalName: 'Administration Portal',
   portalTitle: 'System Administration Portal',
   signInIcon: ShieldCheck,
-  footerIcon: ShieldCheck,
-  footerText: 'Administrative Access • Restricted Portal',
   features: [
     { icon: FileText, title: 'Reports & Dispatch', description: 'Verify campus reports and route MRF teams' },
     { icon: Scale, title: 'Collections & Revenue', description: 'Audit collected weight and recyclable sales' },

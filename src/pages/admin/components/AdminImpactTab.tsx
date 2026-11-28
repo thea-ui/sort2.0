@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cylinder, FileText, Package, Wine } from 'lucide-react';
+import { Cylinder, FileText, Leaf, Package, Recycle, Trash2, Wine } from 'lucide-react';
 import { Report, User as UserType } from '../../../types';
 import { useRecycleMarket } from '../../../hooks/useRecycleMarket';
 import { PageHeader } from '../../../components/layout/PageHeader';
@@ -21,7 +21,7 @@ export const AdminImpactTab: React.FC<AdminImpactTabProps> = ({
   users = [],
   onNavigate,
 }) => {
-  const { stocksRecord, salesHistory } = useRecycleMarket();
+  const { salesHistory } = useRecycleMarket();
 
   const activeUsers = users;
   const activeReports = reports;
@@ -31,8 +31,8 @@ export const AdminImpactTab: React.FC<AdminImpactTabProps> = ({
   const studentReportsCount = activeReports.filter(
     (r) => r.reporterRole === 'student' || (!r.reporterRole && r.reporterId !== '4'),
   ).length;
-  const teacherReportsCount = activeReports.filter(
-    (r) => r.reporterRole === 'teacher' || r.reporterId === '4',
+  const staffReportsCount = activeReports.filter(
+    (r) => (r.reporterRole ? r.reporterRole !== 'student' : r.reporterId === '4'),
   ).length;
 
   const collectedReports = activeReports.filter(
@@ -40,15 +40,43 @@ export const AdminImpactTab: React.FC<AdminImpactTabProps> = ({
   );
   const pendingReports = activeReports.filter((r) => r.status === 'PENDING');
 
-  // Dynamic Recyclable Waste Composition & Weigh-in Breakdown
-  const plasticKg = stocksRecord['pet_plastic']?.accumulatedKg || 0;
-  const aluminumKg = stocksRecord['aluminum_cans']?.accumulatedKg || 0;
-  const paperKg = stocksRecord['cardboard']?.accumulatedKg || 0;
-  const glassKg = stocksRecord['glass']?.accumulatedKg || 0;
+  // Recovered mass comes from the collected reports themselves so the KPI,
+  // monthly chart and composition reconcile with the seeded activity.
+  const collectedWasteReports = collectedReports.filter(
+    (r) => (r.reportType ?? 'WASTE') === 'WASTE' && (r.weightCollected ?? 0) > 0,
+  );
+  const totalCollectedKg =
+    Math.round(collectedWasteReports.reduce((sum, r) => sum + (r.weightCollected || 0), 0) * 10) / 10;
 
-  // Recyclable streams only — residual is never weighed, so it is not part of
-  // this composition (kg and value would always be meaningless for it).
-  const totalCollectedKg = plasticKg + aluminumKg + paperKg + glassKg;
+  const MATERIAL_META: Record<
+    string,
+    { name: string; icon: React.ComponentType<{ size?: number; className?: string }> }
+  > = {
+    pet_plastic: { name: 'Plastic Bottles (PET / HDPE)', icon: Package },
+    glass: { name: 'Glass / Beverage Bottles', icon: Wine },
+    aluminum_cans: { name: 'Aluminum Cans', icon: Cylinder },
+    cardboard: { name: 'Paper & Cardboard', icon: FileText },
+  };
+
+  // Collected recyclable reports carry their material mix; split the report
+  // weight evenly so the composition reconciles with the weigh-in totals.
+  const materialWeights: Record<string, number> = {};
+  let recyclableKg = 0;
+  let classifiedRecyclableKg = 0;
+  for (const report of collectedWasteReports) {
+    if (report.category !== 'RECYCLABLE') continue;
+    const weight = report.weightCollected || 0;
+    recyclableKg += weight;
+    const materials = (report.materials || []).filter(Boolean);
+    if (materials.length === 0) continue;
+    const share = weight / materials.length;
+    for (const material of materials) {
+      materialWeights[material] = (materialWeights[material] || 0) + share;
+    }
+    classifiedRecyclableKg += weight;
+  }
+  const unclassifiedRecyclableKg =
+    Math.max(0, Math.round((recyclableKg - classifiedRecyclableKg) * 10) / 10);
 
   // Selling prices are entered manually per sale, so valuations use the latest
   // realized ₱/kg per material (0 until a sale exists) — never a fixed rate.
@@ -65,10 +93,17 @@ export const AdminImpactTab: React.FC<AdminImpactTabProps> = ({
     return latest;
   };
 
-  const pricePet = latestPriceByCategory('pet_plastic');
-  const priceGlass = latestPriceByCategory('glass');
-  const priceAluminum = latestPriceByCategory('aluminum_cans');
-  const pricePaper = latestPriceByCategory('cardboard');
+  const recyclableSales = salesHistory.filter((sale) => sale.weightKg > 0);
+  const recyclableSaleKg = recyclableSales.reduce((sum, sale) => sum + sale.weightKg, 0);
+  const recyclableSaleRevenue = recyclableSales.reduce((sum, sale) => sum + sale.totalRevenue, 0);
+  const avgRecyclablePrice = recyclableSaleKg > 0 ? recyclableSaleRevenue / recyclableSaleKg : 0;
+
+  const biodegradableKg = collectedWasteReports
+    .filter((r) => r.category === 'BIODEGRADABLE')
+    .reduce((sum, r) => sum + (r.weightCollected || 0), 0);
+  const residualKg = collectedWasteReports
+    .filter((r) => r.category === 'NON_BIODEGRADABLE')
+    .reduce((sum, r) => sum + (r.weightCollected || 0), 0);
 
   const wasteRampShades = [
     { bgColor: 'bg-[var(--ramp-1)]/10', textColor: 'text-[var(--ramp-1)]', barColor: 'bg-[var(--ramp-1)]', valueColor: 'text-[var(--ramp-1-strong)]' },
@@ -77,50 +112,63 @@ export const AdminImpactTab: React.FC<AdminImpactTabProps> = ({
     { bgColor: 'bg-[var(--ramp-4)]/10', textColor: 'text-[var(--ramp-4)]', barColor: 'bg-[var(--ramp-4)]', valueColor: 'text-[var(--ramp-4-strong)]' },
   ];
 
-  // Recoverable streams wear the ramp by volume rank — the largest stream takes
-  // the brand accent and the ramp steps toward gold.
-  const wasteComposition = [
-    ...[
-      {
-        id: 'plastic',
-        name: 'Plastic Bottles (PET / HDPE)',
-        weightKg: plasticKg,
-        price: pricePet,
-        icon: Package,
-      },
-      {
-        id: 'glass',
-        name: 'Glass / Beverage Bottles',
-        weightKg: glassKg,
-        price: priceGlass,
-        icon: Wine,
-      },
-      {
-        id: 'aluminum',
-        name: 'Aluminum Cans',
-        weightKg: aluminumKg,
-        price: priceAluminum,
-        icon: Cylinder,
-      },
-      {
-        id: 'paper',
-        name: 'Paper & Cardboard',
-        weightKg: paperKg,
-        price: pricePaper,
-        icon: FileText,
-      },
-    ]
-      .sort((a, b) => b.weightKg - a.weightKg)
-      .map((item, idx) => ({
-        id: item.id,
-        name: item.name,
-        pct: totalCollectedKg > 0 ? Math.round((item.weightKg / totalCollectedKg) * 100) : 0,
-        weightKg: item.weightKg,
-        estValuePhp: Math.round(item.weightKg * item.price),
-        icon: item.icon,
-        ...wasteRampShades[idx % wasteRampShades.length],
-      })),
+  const materialItems = Object.entries(materialWeights)
+    .filter(([, weightKg]) => weightKg > 0.05)
+    .map(([code, weightKg]) => {
+      const meta = MATERIAL_META[code];
+      return {
+        id: code,
+        name: meta?.name ?? code.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()),
+        weightKg: Math.round(weightKg * 10) / 10,
+        price: latestPriceByCategory(code),
+        icon: meta?.icon ?? Recycle,
+      };
+    });
+
+  const compositionSource = [
+    ...materialItems,
+    ...(unclassifiedRecyclableKg > 0.05
+      ? [{
+          id: 'other_recyclables',
+          name: 'Other Recyclables',
+          weightKg: unclassifiedRecyclableKg,
+          price: avgRecyclablePrice,
+          icon: Recycle,
+        }]
+      : []),
+    ...(biodegradableKg > 0.05
+      ? [{
+          id: 'biodegradable',
+          name: 'Biodegradable Waste',
+          weightKg: Math.round(biodegradableKg * 10) / 10,
+          price: 0,
+          icon: Leaf,
+        }]
+      : []),
+    ...(residualKg > 0.05
+      ? [{
+          id: 'residual',
+          name: 'Residual Waste (Non-Biodegradable)',
+          weightKg: Math.round(residualKg * 10) / 10,
+          price: 0,
+          icon: Trash2,
+        }]
+      : []),
   ];
+
+  // Recovered streams wear the ramp by volume rank — the largest stream takes
+  // the brand accent and the ramp steps toward gold.
+  const wasteComposition = compositionSource
+    .sort((a, b) => b.weightKg - a.weightKg)
+    .map((item, idx) => ({
+      id: item.id,
+      name: item.name,
+      pct: totalCollectedKg > 0 ? Math.round((item.weightKg / totalCollectedKg) * 100) : 0,
+      weightKg: item.weightKg,
+      estValuePhp: Math.round(item.weightKg * item.price),
+      icon: item.icon,
+      ...wasteRampShades[idx % wasteRampShades.length],
+    }));
 
   const totalValuePhp = wasteComposition.reduce((sum, item) => sum + item.estValuePhp, 0);
 
@@ -141,8 +189,8 @@ export const AdminImpactTab: React.FC<AdminImpactTabProps> = ({
     const u = activeUsers.find(
       (usr) => usr.id === r.reporterId || usr.name.toLowerCase() === r.reporterName?.toLowerCase(),
     );
-    if (!u || u.role !== 'STUDENT') return;
-    const grade = (u as any)?.gradeLevel || 'Unknown';
+    if (u && u.role !== 'STUDENT') return;
+    const grade = r.reporterGradeLevel || (u as any)?.gradeLevel || 'Unknown';
     gradeCountMap[grade] = (gradeCountMap[grade] || 0) + 1;
   });
 
@@ -186,7 +234,7 @@ export const AdminImpactTab: React.FC<AdminImpactTabProps> = ({
   monthOrder.forEach((m) => {
     monthlyDataMap[m] = { weight: 0, items: 0 };
   });
-  collectedReports.forEach((r) => {
+  collectedWasteReports.forEach((r) => {
     try {
       const d = new Date(r.timestamp || Date.now());
       if (Number.isNaN(d.getTime())) return;
@@ -239,7 +287,7 @@ export const AdminImpactTab: React.FC<AdminImpactTabProps> = ({
       <ImpactKpiRow
         totalReportsCount={totalReportsCount}
         studentReportsCount={studentReportsCount}
-        teacherReportsCount={teacherReportsCount}
+        staffReportsCount={staffReportsCount}
         collectedCount={collectedReports.length}
         pendingCount={pendingReports.length}
         topGradeKey={topGradeKey}
@@ -267,7 +315,7 @@ export const AdminImpactTab: React.FC<AdminImpactTabProps> = ({
         <MonthlyVolumeChart
           monthlyData={monthlyData}
           totalCollectedKg={totalCollectedKg}
-          collectedCount={collectedReports.length}
+          collectedCount={collectedWasteReports.length}
         />
         <HotspotsCard
           hotspotZones={hotspotZones}

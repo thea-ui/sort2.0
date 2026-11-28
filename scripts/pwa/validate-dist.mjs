@@ -43,11 +43,13 @@ check('dist/sw.js exists', () => {
 if (existsSync(indexHtmlPath)) {
   const html = readFileSync(indexHtmlPath, 'utf8');
 
-  check('manifest link points at the dynamic API manifest', () => {
-    assert(
-      html.includes('rel="manifest" href="/api/settings/public/manifest.webmanifest"'),
-      'missing manifest link'
-    );
+  check('role-aware manifest link is injected at boot', () => {
+    const tag = html.match(/<link[^>]*id="sort-pwa-manifest"[^>]*>/)?.[0] ?? '';
+    assert(tag, 'missing role manifest link');
+    assert(/rel="manifest"/.test(tag), 'missing manifest relation');
+    assert(!/\shref=/.test(tag), 'manifest href must stay unset until the role script runs');
+    assert(html.includes('?role='), 'missing role manifest resolver');
+    assert(html.includes("'SORT - ADMIN'") && html.includes("'SORT - MRF'"), 'missing role install labels');
   });
 
   check('install metadata is present', () => {

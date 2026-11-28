@@ -3,6 +3,7 @@ import { Award, BadgeAlert, CheckCircle2, Hash, Mail, Sparkles } from 'lucide-re
 import { User } from '../../../../types';
 import { AppModal } from '../../../../components/common/AppModal';
 import { ROLE_CONFIG, ROLE_PERMISSIONS, getUserSectionLabel } from './userRoleConfig';
+import { UserAvatar } from '../../../../components/common/UserAvatar';
 
 interface UserProfileInspectorModalProps {
   user: User;
@@ -47,11 +48,11 @@ export const UserProfileInspectorModal: React.FC<UserProfileInspectorModalProps>
       <div className="space-y-4">
         {/* Identity & status */}
         <div className="flex items-center gap-3">
-          <div
-            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 bg-white text-xl font-black ${rc.text} ${rc.border}`}
-          >
-            {user.name.charAt(0)}
-          </div>
+          <UserAvatar
+            userId={user.id}
+            name={user.name}
+            className={`h-12 w-12 border-2 bg-white text-xl font-black ${rc.text} ${rc.border}`}
+          />
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${

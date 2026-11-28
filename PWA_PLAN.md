@@ -209,7 +209,14 @@ Route: `GET /api/settings/public/manifest.webmanifest`
 Implementation: `server/src/services/pwa-manifest.service.ts` (pure builder) +
 thin handler in `server/src/routes/settings.routes.ts`.
 
-Response example (default branding):
+Response example (default branding, portal app). Staff variants use the same
+document with `?role=admin` or `?role=mrf`:
+
+| Role | `id` | `start_url` | `short_name` | `name` |
+|---|---|---|---|---|
+| Student/Teacher | `/` | `/` | `SORT` | `S.O.R.T.` or school name |
+| Admin | `/admin` | `/admin` | `SORT - ADMIN` | base + ` - ADMIN` |
+| MRF | `/mrf` | `/mrf` | `SORT - MRF` | base + ` - MRF` |
 
 ```json
 {
@@ -241,12 +248,14 @@ Field rules:
 
 | Field | Rule |
 |---|---|
-| `id` | Constant `"/"`. Never changes per tenant; changing it creates a new install identity. |
-| `name` | `branding.schoolName` trimmed, else `"S.O.R.T."`. Max 60 chars in builder. |
-| `short_name` | `branding.schoolAcronym` trimmed, else `"SORT"`. Max 12 chars. |
+| `id` | Role identity: `/` (student/teacher portal), `/admin`, `/mrf`. Changing an existing role id creates a new install identity. |
+| `name` | `branding.schoolName` trimmed (else `"S.O.R.T."`) plus the role suffix (`" - ADMIN"`, `" - MRF"`, none for portal). Max 60 chars including the suffix. |
+| `short_name` | Launcher label: `SORT`, `SORT - ADMIN`, or `SORT - MRF`. Max 12 chars. |
 | `theme_color` | `resolveManifestThemeColor(branding.primaryColor)` (D4). 6-digit hex only; invalid input → `#00271D`. |
 | `background_color` | Always `#F9F3F0` (brand background token). |
-| `start_url`, `scope` | Always `"/"`. Manifest is served from `/api/...`, so omitting these would create the wrong scope. |
+| `start_url` | Role entry path: `/` (portal), `/admin`, `/mrf`. |
+| `scope` | Always `"/"`. Manifest is served from `/api/...`, and a shared scope keeps `/reports/print` and the rest of the shell reachable; `id` separates the installs. |
+| `role` query | `GET ...manifest.webmanifest?role=admin\|mrf` selects the staff identity; missing/unknown values return the portal manifest. |
 | `icons` | Always at least one 192 and one 512 icon. Tenant icons (Phase 4) replace the default set only when files exist; maskable entries are always kept. |
 | Privacy | Never include `schoolId`, `address`, `schoolHeadName`, `enrollproPublicUrl`, or integration URLs. Name/acronym/colors only. |
 
@@ -321,7 +330,14 @@ Hard rules:
 
 Add, in this order, and keep the existing theme pre-hydration script:
 
-- `<link rel="manifest" href="/api/settings/public/manifest.webmanifest">`
+- `<link rel="manifest" id="sort-pwa-manifest">` with **no initial `href`**
+- an inline script (before the closing `</head>`) that reads `location.pathname`
+  and sets the manifest href to `/api/settings/public/manifest.webmanifest`
+  (portal) or `?role=admin|mrf`, plus the matching
+  `apple-mobile-web-app-title`. The href is injected at parse time because
+  swapping an already-parsed manifest URL can pin the install to the wrong app
+  identity, and because the service worker serves the cached shell for
+  `/admin` and `/mrf` without a server round-trip.
 - `<meta name="theme-color" content="#00271D">`
 - `<meta name="mobile-web-app-capable" content="yes">`
 - `<meta name="apple-mobile-web-app-capable" content="yes">`
@@ -351,7 +367,8 @@ Client metadata updates in `src/hooks/useTheme.tsx` `applyBrowserMetadata()`:
   `resolveManifestThemeColor` rule (shared pure helper in `src/pwa/themeColor.ts`;
   mirrored server implementation in `pwa-manifest.service.ts` and tested on
   both sides);
-- set `apple-mobile-web-app-title` to the brand acronym (≤ 12 chars);
+- set `apple-mobile-web-app-title` to the role launcher label (`SORT`,
+  `SORT - ADMIN`, `SORT - MRF`);
 - fix `setFavicon` to select `link[rel='icon']` (not `rel*='icon'`) so it never
   overwrites the apple-touch icon;
 - do not change `document.title` or existing favicon fallback behavior.
@@ -882,7 +899,7 @@ If a change violates one, the change is wrong, not the invariant.
 |---|---|---|
 | A1 | PWA never blocks app boot. Any SW/manifest/install API failure leaves the app fully usable with at most a `console.warn('[PWA] ...')`. No top-level await, no unhandled rejection. | `guard.spec.ts` failure-path test; lint; code review |
 | A2 | The service worker never caches `/api/*` (including auth and report photos), never handles non-GET, never queues writes, never registers Background Sync. | `pwa:validate` (precache scan), `shell.spec.ts` cache inspection, `guard.spec.ts` |
-| A3 | SW scope and manifest scope stay `/`; `start_url` stays `/`; navigation fallback denylist covers `/api`, `/uploads`, `/health`. | `shell.spec.ts` (scope, start_url), `pwa:validate` |
+| A3 | SW scope and manifest `scope` stay `/`; `start_url` is `/` for the portal and `/admin`/`/mrf` for the staff apps; navigation fallback denylist covers `/api`, `/uploads`, `/health`. | `shell.spec.ts` (scope), `role-manifests.spec.ts` (id/start_url), `pwa:validate` |
 | A4 | Existing routes and navigation contracts do not change: `/admin`, `/mrf`, `/reports/print`, 5-item student bottom nav, 4+More admin/MRF nav, sidebar widths 280/70. | existing `tests/ui/mobile-nav.spec.ts`, `regression.spec.ts` + PWA matrix |
 | A5 | No automatic reload or forced SW activation. Updates require a user click; forms are never discarded implicitly. | `shell.spec.ts` navigation count, `useSwUpdate` unit test, code review |
 | A6 | At most one visible install control per role per viewport; none when installed/standalone/unsupported; none inside the bottom nav; no layout shift; desktop collapse shows an accessible icon-only control. | `install-entrypoints.spec.ts` |
@@ -892,7 +909,7 @@ If a change violates one, the change is wrong, not the invariant.
 | A10 | Security/privacy: manifest exposes only name, acronym, colors, and icon URLs. No school ID, address, head name, integration URLs, or secrets. | server unit test asserting absent keys; smoke schema check |
 | A11 | Accessibility: all install controls are labelled buttons, the instructions dialog traps focus and restores it, banners use `role="status"`, keyboard operation works. | Playwright a11y assertions + manual check |
 | A12 | File-size and design rules from AGENTS.md hold: every new file is small and single-purpose; only approved tokens are used; gold is not used for install/offline UI. | lint review + file inventory check |
-| A13 | Tenant-wide behavior stays consistent: all four roles get the PWA; no role-only manifest or scope; install is client-side only and never requires a new server permission. | role matrix |
+| A13 | Tenant-wide behavior stays consistent: all four roles get the PWA; student/teacher share the portal app, Admin and MRF install as distinct identities (`id`, `start_url`, `short_name`); no other manifest behavior is role-scoped; install is client-side only and never requires a new server permission. | `role-manifests.spec.ts`, role matrix |
 | A14 | Deployment cannot serve a stale SW or stale shell: `sw.js` and `index.html` are no-cache; hashed assets are immutable; update prompt drives activation. | proxy config review + Gate G6 manual |
 
 ---

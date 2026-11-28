@@ -4,6 +4,7 @@ import { User } from '../../../../types';
 import { DataTable } from '../../../../components/data-table';
 import type { TableColumn } from '../../../../components/data-table';
 import { ROLE_CONFIG, ROLE_ORDER, getUserSectionLabel } from './userRoleConfig';
+import { UserAvatar } from '../../../../components/common/UserAvatar';
 
 interface UsersTableViewProps {
   users: User[];
@@ -23,11 +24,11 @@ export const UsersTableView: React.FC<UsersTableViewProps> = ({ users, loading, 
         const roleCfg = ROLE_CONFIG[u.role];
         return (
           <div className="flex items-center gap-3">
-            <div
-              className={`h-9 w-9 rounded-full ${roleCfg.bg} ${roleCfg.text} font-black flex items-center justify-center text-[11px] shrink-0 border ${roleCfg.border}`}
-            >
-              {u.name.charAt(0)}
-            </div>
+            <UserAvatar
+              userId={u.id}
+              name={u.name}
+              className={`h-9 w-9 ${roleCfg.bg} ${roleCfg.text} font-black text-[11px] border ${roleCfg.border}`}
+            />
             <p className="max-w-[260px] truncate font-semibold leading-tight text-[var(--text-strong)]">
               {u.name}
             </p>
@@ -169,11 +170,11 @@ export const UsersTableView: React.FC<UsersTableViewProps> = ({ users, loading, 
         return (
           <div className="flex flex-col gap-3">
             <div className="flex items-start gap-3">
-              <div
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border text-[12px] font-black ${roleCfg.bg} ${roleCfg.text} ${roleCfg.border}`}
-              >
-                {u.name.charAt(0)}
-              </div>
+              <UserAvatar
+                userId={u.id}
+                name={u.name}
+                className={`h-10 w-10 ${roleCfg.bg} ${roleCfg.text} font-black text-[12px] border ${roleCfg.border}`}
+              />
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 break-words text-sm font-bold leading-tight text-[var(--text-strong)]">
                   {u.name}

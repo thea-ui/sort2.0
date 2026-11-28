@@ -34,10 +34,10 @@ export const WasteCompositionCard: React.FC<WasteCompositionCardProps> = ({
           </div>
           <div>
             <h3 className="text-base font-extrabold text-[var(--text-strong)]">
-              Recyclable Waste Composition
+              Recovered Waste Composition
             </h3>
             <p className="text-xs text-[var(--text-strong)]/50">
-              Itemized breakdown by material volume &amp; value
+              Itemized breakdown by stream, material volume &amp; value
             </p>
           </div>
         </div>
@@ -46,7 +46,7 @@ export const WasteCompositionCard: React.FC<WasteCompositionCardProps> = ({
       {/* Visual Segmented Distribution Bar */}
       <div className="mt-5 space-y-2">
         <div className="flex justify-between text-xs font-bold">
-          <span>Material Distribution</span>
+          <span>Stream Distribution</span>
           <span className="text-[var(--ramp-2-strong)]">{totalCollectedKg.toFixed(1)} kg Total</span>
         </div>
         <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden flex gap-0.5 p-0.5">

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ChallengeType, ReportStatus, ReportType, Role } from '@prisma/client';
+import { ChallengeType, ReportStatus, ReportType, Role, WasteCategory } from '@prisma/client';
 
 import {
   assignReportAwards,
@@ -334,6 +334,94 @@ test('S11 per-year challenge instances are independently earnable', () => {
   // A student rewarded on the first instance still earns the second.
   const student = first[0].userId;
   assert.ok(second.some((h) => h.userId === student));
+});
+
+test('S12 seeded reports use current campus stations and their available streams', () => {
+  const plan = planDataSeed(
+    baseInput({
+      reportTarget: 120,
+      bins: [
+        {
+          id: 'l1',
+          name: 'Admin and Learning Commons',
+          locationName: 'Admin and Learning Commons',
+          lat: 14.6,
+          lng: 120.98,
+          categories: [WasteCategory.BIODEGRADABLE],
+        },
+        {
+          id: 'l2',
+          name: 'Grade 8 Academic Wing',
+          locationName: 'Grade 8 Academic Wing',
+          lat: 14.601,
+          lng: 120.981,
+          categories: [WasteCategory.RECYCLABLE],
+        },
+      ],
+    })
+  );
+
+  const wasteReports = plan.reports.filter((r) => r.reportType === ReportType.WASTE);
+  assert.ok(wasteReports.length > 0, 'expected seeded waste reports');
+
+  const names = new Set(wasteReports.map((r) => r.locationName));
+  assert.deepEqual(
+    [...names].sort(),
+    ['Admin and Learning Commons', 'Grade 8 Academic Wing'],
+    'seeded reports must use the current station names'
+  );
+
+  const allowedMaterials = new Set(['pet_plastic', 'cardboard']);
+  for (const report of wasteReports) {
+    if (report.locationName === 'Grade 8 Academic Wing') {
+      assert.equal(report.category, WasteCategory.RECYCLABLE);
+      assert.ok(report.materials.length > 0, 'recyclable report missing materials');
+      assert.ok(report.materials.every((m) => allowedMaterials.has(m)), 'material not in market stock');
+    } else {
+      assert.equal(report.category, WasteCategory.BIODEGRADABLE);
+      assert.deepEqual(report.materials, []);
+    }
+  }
+});
+
+test('S13 bin fill only targets real WasteBin rows, never campus station ids', () => {
+  const plan = planDataSeed(
+    baseInput({
+      bins: [
+        {
+          id: 'loc-1',
+          name: 'Admin and Learning Commons',
+          locationName: 'Admin and Learning Commons',
+          lat: 14.6,
+          lng: 120.98,
+          categories: [WasteCategory.RECYCLABLE],
+        },
+      ],
+      wasteBins: [{ id: 'wb-1', name: 'Legacy Bin', locationName: 'Library Ground Floor' }],
+    })
+  );
+
+  assert.deepEqual(
+    plan.binFill.map((bin) => bin.id),
+    ['wb-1'],
+    'bin fill must never target campus-location ids (would fail wasteBin.update)'
+  );
+
+  const noLegacyBins = planDataSeed(
+    baseInput({
+      bins: [
+        {
+          id: 'loc-1',
+          name: 'Admin and Learning Commons',
+          locationName: 'Admin and Learning Commons',
+          lat: 14.6,
+          lng: 120.98,
+          categories: [WasteCategory.RECYCLABLE],
+        },
+      ],
+    })
+  );
+  assert.deepEqual(noLegacyBins.binFill, [], 'no wasteBin rows means no bin updates');
 });
 
 test('C1 provisioning expands catalog codes to every term, customs stay on their term', () => {

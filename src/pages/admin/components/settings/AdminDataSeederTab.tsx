@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  CalendarDays,
   CheckCircle2,
   DatabaseZap,
   Info,
@@ -27,14 +28,21 @@ const VOLUMES: { id: DataSeedVolume; label: string; hint: string }[] = [
 ];
 
 const INCLUDE_OPTIONS: { key: keyof DataSeedInclude; label: string; hint: string }[] = [
-  { key: 'walkIns', label: 'Walk-in bottle turnovers', hint: 'MRF station visits + milestone claims' },
+  { key: 'walkIns', label: 'Walk-in plastic bottle turnovers', hint: 'MRF station visits, points and milestone claims' },
   { key: 'marketSales', label: 'Recycle market stock & sales', hint: 'Vendor sales, ending inventory' },
   { key: 'assetScrap', label: 'Asset scrap recovery', hint: 'Weighed scrap items, stock and one sale (asset ledger records are always written)' },
   { key: 'offenses', label: 'Warnings & offenses', hint: 'A few real warning/deduct records' },
 ];
 
+interface AdminDataSeederTabProps {
+  /** Jump to the Sync & Integrations section when accounts are stale. */
+  onOpenSync?: () => void;
+}
+
 const formatNumber = (n: number) => n.toLocaleString('en-US');
 const formatPeso = (n: number) => `₱${n.toLocaleString('en-US')}`;
+const formatDay = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const formatDate = (iso: string) =>
   new Date(iso).toLocaleString('en-US', {
     month: 'short',
@@ -45,7 +53,7 @@ const formatDate = (iso: string) =>
     hour12: true,
   });
 
-export const AdminDataSeederTab: React.FC = () => {
+export const AdminDataSeederTab: React.FC<AdminDataSeederTabProps> = ({ onOpenSync }) => {
   const [status, setStatus] = useState<DataSeedStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [volume, setVolume] = useState<DataSeedVolume>('NORMAL');
@@ -101,7 +109,15 @@ export const AdminDataSeederTab: React.FC = () => {
         0
   );
 
-  const canSeed = Boolean(status?.schoolYear) && (status?.students.active ?? 0) > 0 && !seeding && !clearing;
+  const canSeed =
+    Boolean(status?.schoolYear) &&
+    (status?.students.active ?? 0) > 0 &&
+    (!hasYearData || reseed) &&
+    !status?.isSeeding &&
+    !seeding &&
+    !clearing;
+
+  const canClear = Boolean(status?.schoolYear) && hasYearData && !status?.isSeeding && !clearing && !seeding;
 
   const handleRunSeed = async () => {
     setSeeding(true);
@@ -114,10 +130,11 @@ export const AdminDataSeederTab: React.FC = () => {
       setResult(res);
       setConfirmOpen(false);
       setConfirmText('');
-      toast.success(`Generated ${formatNumber(res.reports)} reports for ${res.schoolYearLabel}`);
+      toast.success(res.message || `Generated ${formatNumber(res.reports)} reports for ${res.schoolYearLabel}`);
       await loadStatus();
     } catch (err: any) {
       toast.error(err?.message || 'Data generation failed');
+      await loadStatus();
     } finally {
       setSeeding(false);
     }
@@ -152,8 +169,8 @@ export const AdminDataSeederTab: React.FC = () => {
           Data Seeder
         </h3>
         <p className="text-sm text-[var(--text-strong)]/50 mt-0.5">
-          Generate a full school year of realistic activity using the real EnrollPro-synced accounts —
-          for demos and consecutive rollover tests.
+          Populate the active school year with realistic activity from the active EnrollPro-synced accounts and the
+          current campus blueprint stations — for demos and consecutive rollover tests.
         </p>
       </div>
 
@@ -177,6 +194,12 @@ export const AdminDataSeederTab: React.FC = () => {
             <p className="text-lg font-black text-[var(--text-strong)]">
               {status?.schoolYear?.label || 'None'}
             </p>
+            {status?.schoolYear && (
+              <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--text-strong)]/40">
+                <CalendarDays size={11} />
+                {formatDay(status.schoolYear.startDate)} – {formatDay(status.schoolYear.endDate)}
+              </p>
+            )}
           </div>
           <div>
             <p className="text-[10px] font-bold text-[var(--text-strong)]/40 uppercase tracking-wider">Active Students</p>
@@ -213,17 +236,44 @@ export const AdminDataSeederTab: React.FC = () => {
           </div>
         )}
 
+        {status?.isSeeding && (
+          <div className="p-3 bg-[color-mix(in_srgb,var(--info)_10%,white)] border border-[var(--info)]/30 rounded-xl text-xs font-semibold text-[var(--info-strong)] flex items-center gap-2">
+            <Loader2 size={14} className="shrink-0 animate-spin" />
+            A data generation run is already in progress. This page will unlock when it finishes.
+          </div>
+        )}
+
         {!status?.schoolYear && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs font-semibold text-amber-800 flex items-start gap-2">
+          <div className="p-3 bg-[color-mix(in_srgb,var(--warning)_10%,white)] border border-[var(--warning)]/30 rounded-xl text-xs font-semibold text-[var(--warning-strong)] flex flex-wrap items-start gap-2">
             <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-            No active school year. Sync the school year from EnrollPro first.
+            <span className="flex-1 min-w-[12rem]">No active school year. Sync the school year from EnrollPro first.</span>
+            {onOpenSync && (
+              <button
+                type="button"
+                onClick={onOpenSync}
+                className="shrink-0 font-bold underline decoration-current/40 underline-offset-2 hover:decoration-current cursor-pointer"
+              >
+                Open Sync &amp; Integrations
+              </button>
+            )}
           </div>
         )}
 
         {(status?.students.active ?? 0) === 0 && status?.schoolYear && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs font-semibold text-amber-800 flex items-start gap-2">
+          <div className="p-3 bg-[color-mix(in_srgb,var(--warning)_10%,white)] border border-[var(--warning)]/30 rounded-xl text-xs font-semibold text-[var(--warning-strong)] flex flex-wrap items-start gap-2">
             <AlertTriangle size={14} className="shrink-0 mt-0.5" />
-            No active enrolled students. Enroll learners in EnrollPro, run the bulk sync, then generate data.
+            <span className="flex-1 min-w-[12rem]">
+              No active enrolled students. Enroll learners in EnrollPro, run the bulk sync, then generate data.
+            </span>
+            {onOpenSync && (
+              <button
+                type="button"
+                onClick={onOpenSync}
+                className="shrink-0 font-bold underline decoration-current/40 underline-offset-2 hover:decoration-current cursor-pointer"
+              >
+                Open Sync &amp; Integrations
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -287,32 +337,65 @@ export const AdminDataSeederTab: React.FC = () => {
             type="checkbox"
             checked={reseed}
             onChange={(e) => setReseed(e.target.checked)}
-            className="mt-0.5 h-4 w-4 accent-[var(--rose,#dc2626)]"
+            className="mt-0.5 h-4 w-4 accent-[var(--danger)]"
           />
           <span>
             <span className="block text-sm font-bold text-[var(--text-strong)]">
               Replace this year's activity (reseed)
             </span>
             <span className="block text-[11px] text-[var(--text-strong)]/45">
-              Deletes the active year's reports, points, walk-ins, offenses and sales before generating. Accounts and
-              audit history are never touched.
+              Deletes the active year's reports, points, walk-ins, milestone claims, offenses, sales and asset scrap,
+              and resets challenge progress before generating. Accounts and audit history are never touched.
             </span>
           </span>
         </label>
 
+        {hasYearData && !reseed && (
+          <div className="p-3 bg-[color-mix(in_srgb,var(--warning)_10%,white)] border border-[var(--warning)]/30 rounded-xl text-xs font-semibold text-[var(--warning-strong)] flex items-start gap-2">
+            <AlertTriangle size={14} className="shrink-0 mt-0.5" />
+            <span>
+              This school year already has activity. Enable “Replace this year's activity (reseed)” above to
+              regenerate it.
+            </span>
+          </div>
+        )}
+
+        {onOpenSync && (
+          <p className="text-xs text-[var(--text-strong)]/45">
+            Accounts mirror EnrollPro. If the roster or school year looks stale,{' '}
+            <button
+              type="button"
+              onClick={onOpenSync}
+              className="font-bold text-[var(--accent)] underline decoration-[var(--accent)]/30 underline-offset-2 hover:decoration-[var(--accent)] cursor-pointer"
+            >
+              run Bulk Sync in Sync &amp; Integrations
+            </button>{' '}
+            before generating.
+          </p>
+        )}
+
         <div className="flex items-start gap-2 p-3 bg-[color-mix(in_srgb,var(--primary)_5%,white)] border border-[var(--primary)]/15 rounded-xl text-xs text-[var(--text-strong)]/60">
           <Info size={14} className="shrink-0 mt-0.5" />
           <span>
-            Records are written to the active school year with dates spread across the year, ranked points, MRF
-            collections, walk-ins, challenge progress and market sales — indistinguishable from real activity. Each run
-            is recorded in the audit log.
+            Records are written to the active school year with dates spread across the year — reports, ranked
+            points, MRF collections, walk-ins, milestone claims, challenge progress, market sales and asset scrap.
+            Reports land on the current campus stations and only on streams that have a bin. Everything is
+            indistinguishable from real activity and each run is recorded in the audit log.
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             disabled={!canSeed}
+            aria-busy={seeding}
+            title={
+              status?.isSeeding
+                ? 'Another data generation run is in progress.'
+                : hasYearData && !reseed
+                  ? 'Enable “Replace this year’s activity” to reseed.'
+                  : undefined
+            }
             onClick={() => {
               if (hasYearData && !reseed) {
                 toast.error('This school year already has activity. Enable “Replace this year’s activity” to reseed.');
@@ -320,50 +403,66 @@ export const AdminDataSeederTab: React.FC = () => {
               }
               setConfirmOpen(true);
             }}
-            className="px-6 py-3 bg-[var(--accent)] hover:bg-[var(--accent-dark)] text-white text-sm font-bold rounded-xl shadow-md flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-6 py-3 bg-[var(--accent)] hover:bg-[var(--accent-dark)] text-white text-sm font-bold rounded-xl shadow-md flex items-center gap-2 cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--accent)]/20 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <DatabaseZap size={16} />
-            Generate Year Data
+            {seeding ? (
+              <Loader2 size={16} className="animate-spin" />
+            ) : reseed ? (
+              <RefreshCw size={16} />
+            ) : (
+              <DatabaseZap size={16} />
+            )}
+            {seeding ? 'Generating…' : reseed ? 'Replace This Year’s Data' : 'Generate Year Data'}
           </button>
+          <p className="text-xs text-[var(--text-strong)]/40">
+            {formatNumber(status?.students.active ?? 0)} active learners · {volume.toLowerCase()} volume
+          </p>
         </div>
       </div>
 
       {/* Result summary */}
       {result && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-6 space-y-4">
-          <h4 className="text-lg font-bold text-emerald-800 flex items-center gap-2">
-            <CheckCircle2 size={18} />
-            Generated for {result.schoolYearLabel}
-          </h4>
+        <div className="rounded-2xl border border-[var(--success)]/25 bg-[color-mix(in_srgb,var(--success)_6%,white)] p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-lg font-bold text-[var(--success-strong)] flex items-center gap-2">
+              <CheckCircle2 size={18} />
+              {result.mode === 'RESEED_YEAR' ? 'Replaced activity for' : 'Generated activity for'} {result.schoolYearLabel}
+            </h4>
+            <span className="px-2.5 py-1 rounded-full border border-[var(--success)]/25 bg-white text-[10px] font-bold uppercase tracking-wider text-[var(--success-strong)]">
+              {result.volume} · {result.mode === 'RESEED_YEAR' ? 'reseed' : 'seed'}
+            </span>
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             <ResultStat label="Reports" value={`${formatNumber(result.reports)}`} sub={`${formatNumber(result.collectedReports)} collected`} />
             <ResultStat label="Points Awarded" value={formatNumber(result.pointsAwarded)} sub={`${formatNumber(result.studentsCredited)} students`} />
             <ResultStat label="Walk-ins" value={formatNumber(result.walkIns)} sub={`${formatNumber(result.walkInPoints)} pts earned`} />
-            <ResultStat label="Reward Claims" value={formatNumber(result.rewardClaims)} sub="milestones unlocked" />
+            <ResultStat label="Walk-in Milestones" value={formatNumber(result.rewardClaims)} sub="claims created" />
             <ResultStat label="Market Sales" value={formatNumber(result.sales)} sub={formatPeso(result.salesRevenue)} />
             <ResultStat label="Asset Ledger" value={formatNumber(result.assetRecords)} sub="MRF disposition records" />
+            <ResultStat label="Asset Scrap" value={formatNumber(result.scrapItems ?? 0)} sub={`${formatNumber(result.scrapSales ?? 0)} scrap sales`} />
             <ResultStat label="Offenses" value={formatNumber(result.offenses)} sub="warnings / deducts" />
-            <ResultStat label="Challenge Completions" value={formatNumber(result.challengeCompletions)} sub="this term" />
+            <ResultStat label="Challenge Completions" value={formatNumber(result.challengeCompletions)} sub="across the school year" />
             <ResultStat label="Duration" value={`${(result.durationMs / 1000).toFixed(1)}s`} sub={result.mode === 'RESEED_YEAR' ? 'reseeded' : 'seeded'} />
           </div>
         </div>
       )}
 
       {/* Danger: clear year */}
-      <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-6 space-y-4">
-        <h4 className="text-lg font-bold text-rose-700 flex items-center gap-2">
+      <div className="rounded-2xl border border-[var(--danger)]/20 bg-[color-mix(in_srgb,var(--danger)_5%,white)] p-6 space-y-4">
+        <h4 className="text-lg font-bold text-[var(--danger-strong)] flex items-center gap-2">
           <Trash2 size={18} />
           Clear This Year's Activity
         </h4>
-        <p className="text-sm text-rose-700/70">
-          Deletes all reports, points, walk-ins, claims, offenses and market sales for the active school year, and
-          resets student points and market inventory to zero. Accounts, school years and audit logs are preserved.
+        <p className="text-sm text-[var(--danger-strong)]/75">
+          Deletes all reports, points, walk-ins, milestone claims, offenses, market sales and asset scrap records for
+          the active school year, then resets student points and warnings, challenge progress, and market/scrap
+          inventory to zero. Accounts, school years and audit logs are preserved.
         </p>
         <button
           type="button"
-          disabled={!status?.schoolYear || clearing || seeding || !hasYearData}
+          disabled={!canClear}
           onClick={() => setClearOpen(true)}
-          className="px-5 py-2.5 bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold rounded-xl shadow-sm flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-5 py-2.5 bg-[var(--danger)] hover:bg-[var(--danger-strong)] text-white text-sm font-bold rounded-xl shadow-sm flex items-center gap-2 cursor-pointer transition-all disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {clearing ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
           {clearing ? 'Clearing…' : 'Clear Activity'}
@@ -378,14 +477,14 @@ export const AdminDataSeederTab: React.FC = () => {
           if (!open) setConfirmText('');
         }}
         icon={<DatabaseZap className="w-6 h-6" />}
-        title={reseed ? 'Replace and regenerate this year?' : 'Generate year data?'}
+        title={reseed ? 'Replace this year’s activity?' : 'Generate year data?'}
         description={
           reseed
             ? 'Existing activity for the active school year will be deleted, then a fresh dataset will be generated.'
-            : 'A full dataset will be generated for the active school year using real synced accounts.'
+            : 'A full dataset will be generated for the active school year using the active synced accounts.'
         }
         size="sm"
-        confirmLabel={seeding ? 'Generating…' : 'Generate'}
+        confirmLabel={seeding ? 'Generating…' : reseed ? 'Replace' : 'Generate'}
         loading={seeding}
         confirmDisabled={reseed && confirmText.trim().toUpperCase() !== 'RESEED'}
         onConfirm={handleRunSeed}
@@ -395,6 +494,15 @@ export const AdminDataSeederTab: React.FC = () => {
             <Users size={14} className="text-[var(--accent)]" />
             <span>
               {formatNumber(status?.students.active ?? 0)} active students · {volume.toLowerCase()} volume
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <CalendarDays size={14} className="text-[var(--accent)]" />
+            <span>
+              {status?.schoolYear?.label || 'No active school year'}
+              {status?.schoolYear
+                ? ` · ${formatDay(status.schoolYear.startDate)} – ${formatDay(status.schoolYear.endDate)}`
+                : ''}
             </span>
           </div>
           {reseed && (
@@ -423,7 +531,7 @@ export const AdminDataSeederTab: React.FC = () => {
         }}
         icon={<Trash2 className="w-6 h-6" />}
         title="Clear the active year's activity?"
-        description="This permanently deletes the active school year's reports, points, walk-ins, claims, offenses and sales."
+        description="This permanently deletes the active school year's reports, points, walk-ins, claims, offenses, sales and asset scrap, and resets challenge progress."
         size="sm"
         destructive
         confirmLabel={clearing ? 'Clearing…' : 'Clear Activity'}
@@ -440,7 +548,7 @@ export const AdminDataSeederTab: React.FC = () => {
             value={clearText}
             onChange={(e) => setClearText(e.target.value)}
             placeholder="CLEAR"
-            className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--primary)]/10 bg-[color-mix(in_srgb,var(--background)_60%,white)] text-sm text-[var(--text-strong)] outline-none focus:border-rose-400 focus:bg-white transition-all"
+            className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--primary)]/10 bg-[color-mix(in_srgb,var(--background)_60%,white)] text-sm text-[var(--text-strong)] outline-none focus:border-[var(--danger)] focus:bg-white transition-all"
           />
         </label>
       </AppModal>
@@ -450,8 +558,8 @@ export const AdminDataSeederTab: React.FC = () => {
 
 const ResultStat: React.FC<{ label: string; value: string; sub: string }> = ({ label, value, sub }) => (
   <div>
-    <p className="text-[10px] font-bold text-emerald-700/50 uppercase tracking-wider">{label}</p>
-    <p className="text-xl font-black text-emerald-900">{value}</p>
-    <p className="text-[11px] text-emerald-700/60">{sub}</p>
+    <p className="text-[10px] font-bold text-[var(--success-strong)]/55 uppercase tracking-wider">{label}</p>
+    <p className="text-xl font-black text-[var(--success-strong)]">{value}</p>
+    <p className="text-[11px] text-[var(--success-strong)]/65">{sub}</p>
   </div>
 );

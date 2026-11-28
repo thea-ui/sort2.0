@@ -13,6 +13,13 @@ import {
 import { getActiveSchoolYearId } from '../services/rollover.service.js';
 import { approveReports, awardCollectedReportsWithinTransaction, formatReportResponse } from '../services/report-points.service.js';
 import { countUnverifiedActiveStreamReports, dispatchStreamWithinTransaction } from '../services/report-dispatch.service.js';
+import {
+  emitCollectionNotifications,
+  emitDismissedNotification,
+  emitDispatchNotifications,
+  emitReportSubmitted,
+  emitVerificationNotifications,
+} from '../services/report-notifier.service.js';
 import { recordWeightContribution } from '../services/challenge-progress.service.js';
 import { ASSET_DESCRIPTION_MARKERS } from '../services/report-expiry.js';
 import { sanitizeMaterials, sanitizeOtherMaterialLabel } from '../services/material-point-rules.js';
@@ -38,6 +45,8 @@ router.delete('/purge', requireAdmin, async (req: Request, res: Response): Promi
     await prisma.challengeContribution.deleteMany({});
     await prisma.pointHistory.deleteMany({});
     await prisma.userChallengeProgress.deleteMany({});
+    // Alerts deep-link to deleted reports; never leave them reachable.
+    await prisma.notification.deleteMany({});
     // Walk-in data: claims reference turnovers (SetNull), so delete claims first.
     await prisma.rewardClaim.deleteMany({});
     await prisma.walkInTurnoverItem.deleteMany({});
@@ -149,6 +158,37 @@ router.post('/', authenticate, async (req: Request, res: Response): Promise<any>
       return res.status(400).json({ error: 'Title and coordinates are required' });
     }
 
+    // Suspended accounts cannot file reports until the sanction window ends.
+    // The check is time-based so the block lifts automatically; expired rows
+    // are cleared lazily to keep admin views accurate.
+    const submitter = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { accountStatus: true, suspendedUntil: true },
+    });
+    if (!submitter) {
+      return res.status(404).json({ error: 'User not found', code: 'USER_NOT_FOUND' });
+    }
+    if (submitter.accountStatus === 'SUSPENDED' && submitter.suspendedUntil) {
+      if (submitter.suspendedUntil.getTime() > Date.now()) {
+        const untilLabel = new Intl.DateTimeFormat('en-PH', {
+          timeZone: 'Asia/Manila',
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        }).format(submitter.suspendedUntil);
+        return res.status(403).json({
+          error: `Your account is suspended until ${untilLabel}. You cannot submit reports until then.`,
+          code: 'ACCOUNT_SUSPENDED',
+          suspendedUntil: submitter.suspendedUntil.toISOString(),
+        });
+      }
+      await prisma.user
+        .update({ where: { id: userId }, data: { accountStatus: 'ACTIVE', suspendedUntil: null } })
+        .catch(() => undefined);
+    }
+
     if (urgency !== undefined && !Object.values(Urgency).includes(urgency as Urgency)) {
       return res.status(400).json({ error: `Invalid urgency "${urgency}"`, code: 'INVALID_URGENCY' });
     }
@@ -251,6 +291,17 @@ router.post('/', authenticate, async (req: Request, res: Response): Promise<any>
       throw createError;
     }
 
+    // Best-effort alerts after the row commits: the reporter gets an ack and
+    // every current admin gets the review-queue copy on their own device.
+    void emitReportSubmitted({
+      id: report.id,
+      title: report.title,
+      locationName: report.locationName,
+      reporterId: report.reporterId,
+      reporterName: report.reporter?.name ?? null,
+      schoolYearId: report.schoolYearId,
+    });
+
     return res.status(201).json(formatReportResponse(report));
   } catch (error) {
     console.error('Submit report error:', error);
@@ -264,6 +315,7 @@ router.patch('/:id/status', requireRole('ADMIN', 'MRF'), async (req: Request, re
     const { id } = req.params;
     const targetId = Array.isArray(id) ? id[0] : id;
     const { status, assignedMrfId, weightCollected, isVerified, skipPoints, pointsAwarded } = req.body;
+    const actor = req as AuthenticatedRequest;
 
     if (isVerified !== undefined || skipPoints !== undefined || pointsAwarded !== undefined) {
       console.warn(`[Auth] Rejecting forbidden fields in status update for report ${targetId}: isVerified=${isVerified}, skipPoints=${skipPoints}, pointsAwarded=${pointsAwarded}`);
@@ -384,6 +436,13 @@ router.patch('/:id/status', requireRole('ADMIN', 'MRF'), async (req: Request, re
 
     const allChallengeCompletions: { userId: string; challengeId: string; title: string; pointsAwarded: number }[] = [];
     const allAwards: { reportId: string; userId: string; amount: number; rank: number }[] = [];
+    const collectedStreamReports: {
+      id: string;
+      reporterId: string;
+      locationName: string;
+      category: string;
+      reportType: string;
+    }[] = [];
 
     const updated = await prisma.$transaction(async (tx) => {
       const result = await tx.report.update({
@@ -426,6 +485,19 @@ router.patch('/:id/status', requireRole('ADMIN', 'MRF'), async (req: Request, re
       // Collection is the reward event. Resolve every still-active report in the
       // same stream, then award points/ranks to the collected, approved reports.
       if (becomesTerminal) {
+        // Capture only the rows this action actually collects; older collected
+        // rows in the same stream must never re-alert their reporters.
+        const justCollected = await tx.report.findMany({
+          where: {
+            locationKey: result.locationKey,
+            category: result.category,
+            schoolYearId: result.schoolYearId,
+            status: { in: [ReportStatus.PENDING, ReportStatus.DISPATCHED] },
+          },
+          select: { id: true, reporterId: true, locationName: true, category: true, reportType: true },
+        });
+        collectedStreamReports.push(...justCollected);
+
         await tx.report.updateMany({
           where: {
             locationKey: result.locationKey,
@@ -447,6 +519,44 @@ router.patch('/:id/status', requireRole('ADMIN', 'MRF'), async (req: Request, re
 
       return result;
     }, { timeout: 15_000 }); // stream collection performs per-stream award work; 5s default is too tight
+
+    // Emit lifecycle alerts only after the transaction commits, so a rejected
+    // PATCH can never leave a false "collected" or "dispatched" alert behind.
+    if (status === 'DISPATCHED' && targetReport.status !== 'DISPATCHED') {
+      const dispatchedStream = await prisma.report.findMany({
+        where: {
+          locationKey: updated.locationKey,
+          category: updated.category,
+          schoolYearId: updated.schoolYearId,
+          status: ReportStatus.DISPATCHED,
+        },
+        select: { id: true, reporterId: true, locationName: true, category: true, reportType: true },
+      });
+      void emitDispatchNotifications(dispatchedStream, {
+        locationName: updated.locationName,
+        assigneeId: updated.assignedMrfId,
+        assigneeName: updated.assignedMrf?.name ?? null,
+        actorId: actor.userId,
+        schoolYearId: updated.schoolYearId,
+      });
+    } else if (becomesTerminal) {
+      void emitCollectionNotifications(collectedStreamReports, {
+        status: status as 'COLLECTED' | 'RESOLVED',
+        locationName: updated.locationName,
+        weight: normalizedWeight ?? updated.weightCollected ?? null,
+        awards: allAwards,
+        actorId: actor.userId,
+        actorRole: actor.userRole,
+        actorName: actor.userName,
+        schoolYearId: updated.schoolYearId,
+      });
+    } else if (status === 'DISMISSED') {
+      void emitDismissedNotification({
+        id: updated.id,
+        reporterId: updated.reporterId,
+        locationName: updated.locationName,
+      });
+    }
 
     return res.json({
       ...formatReportResponse(updated),
@@ -479,10 +589,12 @@ router.post('/:id/verify', requireAdmin, async (req: Request, res: Response): Pr
 
     const result = await approveReports([targetId]);
 
+    void emitVerificationNotifications(result.newlyVerifiedReports, result.awards);
+
     return res.json({
       updatedReports: result.updatedReports.map(formatReportResponse),
-      awards: [],
-      challengeCompletions: [],
+      awards: result.awards,
+      challengeCompletions: result.challengeCompletions,
       alreadyProcessed: result.alreadyProcessed,
     });
   } catch (error: any) {
@@ -498,6 +610,10 @@ router.post('/:id/verify', requireAdmin, async (req: Request, res: Response): Pr
 router.post('/verify-batch', requireAdmin, async (req: Request, res: Response): Promise<any> => {
   try {
     const { reportIds } = req.body;
+    // Dispatch verifies a stream immediately before sending it out; the
+    // subsequent REPORT_DISPATCHED alert is the useful one in that flow, so the
+    // caller can suppress the intermediate verify noise.
+    const silentNotifications = req.body?.silentNotifications === true;
 
     if (!reportIds || !Array.isArray(reportIds) || reportIds.length === 0) {
       return res.status(400).json({ error: 'reportIds must be a non-empty array' });
@@ -526,14 +642,18 @@ router.post('/verify-batch', requireAdmin, async (req: Request, res: Response): 
 
     const result = await approveReports(uniqueIds);
 
+    if (!silentNotifications) {
+      void emitVerificationNotifications(result.newlyVerifiedReports, result.awards);
+    }
+
     return res.json({
       updatedReports: result.updatedReports.map(formatReportResponse),
-      awards: [],
-      challengeCompletions: [],
+      awards: result.awards,
+      challengeCompletions: result.challengeCompletions,
       summary: {
         totalProcessed: result.updatedReports.length,
-        totalAwarded: 0,
-        totalPoints: 0,
+        totalAwarded: result.awards.length,
+        totalPoints: result.awards.reduce((sum, award) => sum + award.amount, 0),
       },
     });
   } catch (error: any) {

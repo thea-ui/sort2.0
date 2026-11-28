@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 
+import { ReportStatus, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { authenticate, optionalAuthenticate, requireAdmin, AuthenticatedRequest } from '../middleware/auth.js';
 import { getActiveSchoolYearId } from '../services/rollover.service.js';
@@ -122,6 +123,95 @@ router.get('/leaderboard', async (_req: Request, res: Response): Promise<any> =>
   }
 });
 
+// GET /api/users/me/offenses - the signed-in user's own offense history.
+// Legacy rows predate the stored sanction columns, so their level and
+// consequence are derived from the active offense ladder.
+router.get('/me/offenses', authenticate, async (req: Request, res: Response): Promise<any> => {
+  try {
+    const userId = (req as AuthenticatedRequest).userId;
+    const [offenses, policy, dismissedReports] = await Promise.all([
+      prisma.offense.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'asc' },
+      }),
+      loadOffensePolicy(),
+      prisma.report.findMany({
+        where: { reporterId: userId, status: ReportStatus.DISMISSED },
+        select: { id: true, updatedAt: true },
+        orderBy: { updatedAt: 'asc' },
+      }),
+    ]);
+
+    // Legacy offenses predate the report_id column. A dismissal issues the
+    // offense and then flips the report to DISMISSED milliseconds later, so the
+    // nearest still-unclaimed dismissed report is a safe reconstruction.
+    const LEGACY_LINK_WINDOW_MS = 5 * 60 * 1000;
+    const claimedReports = new Set(
+      offenses.map((offense) => offense.reportId).filter((id): id is string => Boolean(id))
+    );
+    const availableReports = dismissedReports.filter((report) => !claimedReports.has(report.id));
+    const usedReportIds = new Set<string>();
+    const inferredReportIds = new Map<string, string>();
+    for (const offense of offenses) {
+      if (offense.reportId) continue;
+      let best: { id: string; delta: number } | null = null;
+      for (const report of availableReports) {
+        if (usedReportIds.has(report.id)) continue;
+        const delta = report.updatedAt.getTime() - offense.createdAt.getTime();
+        if (delta < 0 || delta > LEGACY_LINK_WINDOW_MS) continue;
+        if (!best || delta < best.delta) best = { id: report.id, delta };
+      }
+      if (!best) continue;
+      usedReportIds.add(best.id);
+      inferredReportIds.set(offense.id, best.id);
+    }
+
+    const payload = offenses.map((offense, index) => {
+      const level = offense.offenseLevel ?? index + 1;
+      const { tier } = tierForOffenseCount(policy, level - 1);
+      const storedPoints = offense.pointsDeducted ?? 0;
+      const pointsDeducted =
+        offense.severity === 'DEDUCT'
+          ? storedPoints > 0
+            ? storedPoints
+            : tier.points
+          : 0;
+      const expiryHours =
+        offense.expiresAt && offense.createdAt
+          ? Math.max(
+              1,
+              Math.round(
+                (offense.expiresAt.getTime() - offense.createdAt.getTime()) / (60 * 60 * 1000)
+              )
+            )
+          : null;
+      const suspensionHours =
+        offense.severity === 'SUSPENSION'
+          ? offense.suspensionHours ?? expiryHours ?? tier.hours
+          : null;
+
+      return {
+        id: offense.id,
+        userId: offense.userId,
+        description: offense.description,
+        severity: offense.severity,
+        timestamp: offense.createdAt.toISOString().replace('T', ' ').substring(0, 16),
+        createdAt: offense.createdAt.toISOString(),
+        expiresAt: offense.expiresAt?.toISOString() ?? null,
+        reportId: offense.reportId ?? inferredReportIds.get(offense.id) ?? null,
+        level,
+        pointsDeducted,
+        suspensionHours,
+      };
+    });
+
+    return res.json(payload);
+  } catch (error) {
+    console.error('Fetch my offenses error:', error);
+    return res.status(500).json({ error: 'Failed to fetch offenses' });
+  }
+});
+
 // POST /api/users/:id/warn - Issue an offense by severity type (admin only)
 router.post('/:id/warn', requireAdmin, async (req: Request, res: Response): Promise<any> => {
   try {
@@ -149,6 +239,17 @@ router.post('/:id/warn', requireAdmin, async (req: Request, res: Response): Prom
           const user = await tx.user.findUnique({ where: { id: targetId } });
           if (!user) {
             throw Object.assign(new Error('User not found'), { status: 404, code: 'USER_NOT_FOUND' });
+          }
+
+          // The offense ladder deducts student points and suspends accounts.
+          // Faculty reports (waste or asset) are dismissed without a sanction.
+          if (user.role !== Role.STUDENT) {
+            throw Object.assign(
+              new Error(
+                'Offenses apply only to student accounts. Dismiss this faculty report without a sanction.'
+              ),
+              { status: 409, code: 'TARGET_NOT_STUDENT' }
+            );
           }
 
           const settings = await tx.systemSetting.findUnique({ where: { id: 'default_setting' } });
@@ -215,6 +316,10 @@ router.post('/:id/warn', requireAdmin, async (req: Request, res: Response): Prom
               description: offenseDescription,
               severity: effectiveSeverity as any,
               schoolYearId: activeSchoolYearId,
+              reportId: linkedReportId,
+              offenseLevel,
+              pointsDeducted,
+              suspensionHours: appliedSuspensionHours,
               ...(suspendedUntil ? { expiresAt: suspendedUntil } : {}),
             },
           });
@@ -266,6 +371,7 @@ router.post('/:id/warn', requireAdmin, async (req: Request, res: Response): Prom
             : 'Warning issued',
       offense: {
         ...offense,
+        level: offenseLevel,
         pointsDeducted,
         suspensionHours: appliedSuspensionHours,
         issuedByName: actor.userName || 'Admin',

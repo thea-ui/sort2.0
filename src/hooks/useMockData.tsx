@@ -1,15 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { User, Report, BinStatus, BinLocationItem, Challenge, PointHistory, Offense, SystemSettings, CalendarEvent, SyncLog, Role, ReportStatus, AppNotification } from '../types';
+import { User, Report, BinStatus, BinLocationItem, Challenge, PointHistory, Offense, SystemSettings, CalendarEvent, SyncLog, Role, ReportStatus } from '../types';
 import { apiService, storeRefreshToken, clearRefreshToken, type LoginPortal } from '../services/api';
 import { getStoredLocations, saveLocations, saveLocationsLocal, locationsToBins } from '../services/locationStore';
 import { alignLocationsToAtlas } from '../services/atlasStationAlignment';
 import { useAuthState, LoginResult } from './useAuthState';
-import { useNotifications } from './useNotifications';
-import { buildDispatchNotifications, buildVerifiedNotifications, NOTIFICATIONS_STORAGE_KEY, pruneStaleReportNotifications } from '../utils/notifications';
-import { clearAllDismissals } from '../utils/notificationDismissals';
 import { isTerminalReport, isDispatchableStreamMember } from '../utils/reportUtils';
 import { safeGetJSON, safeSetItem } from '../utils/safeStorage';
 import { createPollScheduler } from '../utils/pollScheduler';
+import { activeSuspension, formatSuspensionTime } from '../utils/suspension';
+import { toast } from './useToast';
 
 /**
  * Base64 photo evidence can be several MB per report, so the reports cache is
@@ -50,7 +49,6 @@ interface MockDataContextType {
   settings: SystemSettings;
   calendarEvents: CalendarEvent[];
   syncLogs: SyncLog[];
-  notifications: AppNotification[];
   isAuthenticated: boolean;
   
   // Actions
@@ -71,8 +69,6 @@ interface MockDataContextType {
   addOffense: (userId: string, description: string, reportId?: string) => Promise<any>;
   deductPoints: (userId: string, amount: number, reason?: string) => Promise<any>;
   claimCertificate: (certName: string) => Promise<void>;
-  dismissNotification: (notificationId: string) => void;
-  clearNotificationsForUser: () => void;
 }
 
 const MockDataContext = createContext<MockDataContextType | undefined>(undefined);
@@ -161,9 +157,36 @@ const reconcileUsersFromStorage = (prev: User[], next: User[]): User[] => {
   return reconcileUsers(prev, next);
 };
 
+/**
+ * Merge the authenticated user's server offense history with rows minted
+ * locally in this browser (which may still carry reportId / sanction details
+ * from the admin dismissal flow). Server rows win on policy-derived fields.
+ */
+const mergeOffenseHistory = (local: Offense[], server: Offense[]): Offense[] => {
+  const localById = new Map(local.map((offense) => [offense.id, offense]));
+  const merged = server.map((entry) => {
+    const localEntry = localById.get(entry.id);
+    if (!localEntry) return entry;
+    localById.delete(entry.id);
+    return {
+      ...entry,
+      reportId: localEntry.reportId ?? entry.reportId ?? null,
+      level: entry.level ?? localEntry.level,
+      pointsDeducted: entry.pointsDeducted || localEntry.pointsDeducted || 0,
+      suspensionHours: entry.suspensionHours ?? localEntry.suspensionHours,
+    };
+  });
+  for (const leftover of localById.values()) merged.push(leftover);
+  merged.sort((a, b) => {
+    const at = new Date(a.createdAt ?? a.timestamp).getTime();
+    const bt = new Date(b.createdAt ?? b.timestamp).getTime();
+    return bt - at;
+  });
+  return merged;
+};
+
 export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { currentUser, setCurrentUser, isAuthenticated, setIsAuthenticated, login: authLogin, logout: authLogout, changeRole: authChangeRole } = useAuthState();
-  const { notifications, setNotifications, addNotification, addNotifications, dismissNotification, clearNotificationsForUser } = useNotifications();
 
   const [users, setUsers] = useState<User[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
@@ -184,6 +207,7 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const lastServerChallengesRef = useRef<string>('');
   const lastServerReportsRef = useRef<string>('');
   const lastServerUsersRef = useRef<string>('');
+  const lastServerOffensesRef = useRef<string>('');
 
   // Load database from localStorage or initialize with defaults
   useEffect(() => {
@@ -214,21 +238,18 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     // Always try to fetch users from API first
     apiService.getUsers().then((serverUsers) => {
-      if (serverUsers && Array.isArray(serverUsers) && serverUsers.length > 0) {
-        const formatted = serverUsers.map((u: any) => ({
-          ...u,
-            certificatesEarned: u.certificatesEarned || (u as any).certificates || [],
-          }));
-          setUsers((prev) => reconcileUsers(prev, formatted));
-          // Only cache the full (authenticated) projection. Anonymous responses
-          // are privacy-minimised and must not pollute the local cache.
-          if (isFullUserProjection(formatted)) {
-            safeSetItem('sort_users', formatted);
-          }
-      } else if (loadedUsers.length > 0) {
-        setUsers((prev) => reconcileUsers(prev, loadedUsers));
-      } else {
-        setUsers((prev) => reconcileUsers(prev, []));
+      if (!serverUsers || !Array.isArray(serverUsers)) return;
+      const formatted = serverUsers.map((u: any) => ({
+        ...u,
+        certificatesEarned: u.certificatesEarned || (u as any).certificates || [],
+      }));
+      setUsers((prev) => reconcileUsers(prev, formatted));
+      if (formatted.length === 0) {
+        localStorage.removeItem('sort_users');
+      } else if (isFullUserProjection(formatted)) {
+        // Only cache the full (authenticated) projection. Anonymous responses
+        // are privacy-minimised and must not pollute the local cache.
+        safeSetItem('sort_users', formatted);
       }
     }).catch(() => {
       // API offline, use localStorage fallback
@@ -303,11 +324,25 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
 
         if (isSignedIn) {
-          const [serverReports, serverChallenges] = await Promise.all([
+          const [serverReports, serverChallenges, serverOffenses] = await Promise.all([
             apiService.getReports(),
             // Challenge sync must not break report sync if it fails (e.g. 401).
             apiService.getChallenges().catch(() => null),
+            apiService.getMyOffenses().catch(() => null),
           ]);
+
+          // Merge the authenticated user's offense history with the locally
+          // issued rows (which may still carry the triggering reportId). The
+          // server payload is authoritative for the sanction fields/policy
+          // derivation; local-only rows stay for the admin session that minted
+          // them offline.
+          if (Array.isArray(serverOffenses)) {
+            const serialized = JSON.stringify(serverOffenses);
+            if (serialized !== lastServerOffensesRef.current) {
+              lastServerOffensesRef.current = serialized;
+              setOffenses((prev) => mergeOffenseHistory(prev, serverOffenses));
+            }
+          }
 
           // An empty array is authoritative (e.g. the term ended, wipe) and must
           // overwrite the stale cache, so only reject non-array responses.
@@ -328,15 +363,6 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             if (serialized !== lastServerReportsRef.current) {
               lastServerReportsRef.current = serialized;
 
-              // The server decides which reports still exist, so a wipe (tenant
-              // reset, purge, term rollover) must also clear the report alerts
-              // the bell still holds in this browser's localStorage.
-              setNotifications(prev =>
-                pruneStaleReportNotifications(
-                  prev,
-                  new Set(serverReports.map((report: Report) => report.id))
-                )
-              );
               setReports(prev => {
                 // An empty server response is authoritative (purge, tenant reset,
                 // rollover): clear the cache instead of trusting stale rows.
@@ -408,7 +434,7 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
         // Sync users from backend (public endpoint, keeps the landing leaderboard live)
         const serverUsers = await apiService.getUsers();
-        if (serverUsers && Array.isArray(serverUsers) && serverUsers.length > 0) {
+        if (serverUsers && Array.isArray(serverUsers)) {
           const formattedUsers = serverUsers.map((u: any) => ({
             ...u,
             certificatesEarned: u.certificatesEarned || u.certificates || [],
@@ -418,6 +444,7 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           if (serialized !== lastServerUsersRef.current) {
             lastServerUsersRef.current = serialized;
             setUsers((prev) => reconcileUsers(prev, formattedUsers));
+            if (formattedUsers.length === 0) localStorage.removeItem('sort_users');
           }
         }
       } catch {
@@ -432,6 +459,30 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     poller.start();
     return () => poller.stop();
   }, []);
+
+  // Fetch the signed-in user's offense history as soon as a session exists so
+  // Activity details never wait for the next background poll to explain a
+  // dismissal sanction.
+  useEffect(() => {
+    const userId = currentUser?.id;
+    if (!userId || !sessionStorage.getItem('sortv2_token')) return;
+    let cancelled = false;
+    apiService
+      .getMyOffenses()
+      .then((serverOffenses) => {
+        if (cancelled || !Array.isArray(serverOffenses)) return;
+        const serialized = JSON.stringify(serverOffenses);
+        if (serialized === lastServerOffensesRef.current) return;
+        lastServerOffensesRef.current = serialized;
+        setOffenses((prev) => mergeOffenseHistory(prev, serverOffenses));
+      })
+      .catch(() => {
+        // Offline: keep the locally cached offense history.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUser?.id]);
 
   // Listen for storage changes across concurrent browser tabs
   useEffect(() => {
@@ -450,9 +501,6 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (e.key === 'sort_point_history') setPointHistory(JSON.parse(newValue));
         if (e.key === 'sort_challenges') setChallenges(JSON.parse(newValue));
         if (e.key === 'sort_offenses') setOffenses(JSON.parse(newValue));
-        // A reset in another tab writes an empty feed; mirror it here so the
-        // bell does not keep showing pre-wipe alerts in this tab.
-        if (e.key === NOTIFICATIONS_STORAGE_KEY) setNotifications(JSON.parse(newValue));
       } catch (err) {
         console.warn('Cross-session sync notice:', err);
       }
@@ -628,9 +676,6 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
 
   const logout = () => {
-    // Shared-device hygiene: never leave the signed-out user's personal alerts
-    // behind for the next account that signs in on this browser.
-    if (currentUser) clearNotificationsForUser(currentUser.id);
     authLogout();
   };
 
@@ -638,13 +683,19 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     authChangeRole(newRole, users);
   };
 
-  const clearUserNotifications = () => {
-    if (currentUser) clearNotificationsForUser(currentUser.id);
-  };
-
   const createReport = (reportData: Omit<Report, 'id' | 'status' | 'reporterId' | 'reporterName' | 'pointsAwarded' | 'timestamp'>) => {
     const currentUserId = currentUser?.id || 'current';
-    
+
+    // Suspensions block report submission only while the sanction window is
+    // still running; the server re-checks this so stale client state cannot
+    // bypass it.
+    const suspension = activeSuspension(currentUser);
+    if (suspension) {
+      throw new Error(
+        `Your account is suspended until ${formatSuspensionTime(suspension.until)}. You cannot submit reports until then.`
+      );
+    }
+
     // Check if current user already has an active (unresolved) report for this trashbin
     const existingUserReport = reports.find(r => 
       (r.reporterId === currentUserId || r.reporterId === 'current') &&
@@ -701,24 +752,8 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     setReports(prev => [newReport, ...prev]);
 
-    // Notify the admin review queue (role-scoped, never the legacy 'admin' id)
-    addNotification({
-      type: 'REPORT_SUBMITTED',
-      title: 'New Report Submitted',
-      message: `${currentUser?.name || 'Someone'} reported ${reportData.title} at ${reportData.locationName}`,
-      reportId: newReport.id,
-      recipientRole: 'ADMIN',
-    });
-    // Notify the reporter
-    addNotification({
-      type: 'REPORT_SUBMITTED',
-      title: 'Report Submitted',
-      message: `Your report "${reportData.title}" at ${reportData.locationName} is pending admin review.`,
-      reportId: newReport.id,
-      recipientId: currentUserId,
-    });
-
-    // Persist new report to PostgreSQL Express API
+    // Persist new report to PostgreSQL Express API. The server owns the
+    // reporter acknowledgement and admin review-queue alerts.
     apiService.createReport({
       title: newReport.title,
       description: newReport.description,
@@ -733,17 +768,26 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }).then(serverRes => {
       if (serverRes && serverRes.id) {
         setReports(prev => prev.map(r => r.id === newReport.id ? { ...r, id: serverRes.id } : r));
-        // Keep notification deep links valid after the temp id is replaced.
-        setNotifications(prev => prev.map(n =>
-          n.reportId === newReport.id ? { ...n, reportId: serverRes.id } : n
-        ));
       }
-    }).catch(err => {
+    }).catch((err: any) => {
       console.warn('PostgreSQL database create report notice:', err);
-      // The optimistic row never reached the server. Drop it and its alerts so
-      // it cannot block a retry (duplicate guard) or resurrect after a reload.
+      // The optimistic row never reached the server: drop it so it cannot
+      // block a retry (duplicate guard) or resurrect after a reload.
       setReports(prev => prev.filter(r => r.id !== newReport.id));
-      setNotifications(prev => prev.filter(n => n.reportId !== newReport.id));
+      if (err?.code === 'ACCOUNT_SUSPENDED') {
+        // The admin suspended this account while the session was open; mirror
+        // the server verdict so the submit UI blocks immediately and any
+        // optimistic success screen is taken back down.
+        toast.error(err.message);
+        if (err.suspendedUntil) {
+          setCurrentUser(prev =>
+            prev
+              ? { ...prev, accountStatus: 'SUSPENDED', suspendedUntil: err.suspendedUntil }
+              : prev
+          );
+        }
+        window.dispatchEvent(new CustomEvent('sort_account_suspended'));
+      }
     });
 
     return newReport;
@@ -799,32 +843,12 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       } : r);
     });
 
-    // Persist status update to PostgreSQL Express backend
-    // Server is the single source of truth for points. Reporter notifications
-    // are emitted only after the server accepts the transition, so a rejected
-    // PATCH can never leave a false "Cleanup Completed!" alert in the bell.
+    // Persist status update to PostgreSQL Express backend. The server emits
+    // the reporter/admin lifecycle alerts only after the transition commits.
     apiService.updateReportStatus(reportId, {
       status,
       weightCollected,
     }).then(async () => {
-      if (status === 'COLLECTED' || status === 'RESOLVED') {
-        addNotification({
-          type: 'REPORT_COMPLETED',
-          title: 'Cleanup Completed!',
-          message: `MRF has completed cleanup at ${targetReport.locationName}.`,
-          reportId,
-          recipientId: targetReport.reporterId,
-        });
-      } else if (status === 'DISMISSED') {
-        addNotification({
-          type: 'REPORT_DISMISSED',
-          title: 'Report Dismissed',
-          message: `Your report at ${targetReport.locationName} was dismissed by admin.`,
-          reportId,
-          recipientId: targetReport.reporterId,
-        });
-      }
-
       // Full refresh: the server may have awarded points to the entire stream.
       // A full refresh guarantees authoritative data for all reports and users.
       try {
@@ -934,6 +958,7 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       severity: data.offense?.severity ?? effectiveSeverity,
       timestamp: createdAt.toISOString().replace('T', ' ').substring(0, 16),
       createdAt: data.offense?.createdAt,
+      level: data.offense?.level ?? data.offenseLevel ?? undefined,
       pointsDeducted: data.pointsDeducted ?? data.offense?.pointsDeducted ?? 0,
       suspensionHours: data.suspensionHours ?? data.offense?.suspensionHours ?? undefined,
       issuedByName: data.offense?.issuedByName ?? null,
@@ -1005,14 +1030,12 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     localStorage.removeItem('sort_offenses');
     localStorage.removeItem('sort_calendar');
     localStorage.removeItem('sort_sync_logs');
-    localStorage.removeItem(NOTIFICATIONS_STORAGE_KEY);
+    // Retire the legacy browser-local feed if this browser still holds one.
+    localStorage.removeItem('sort_notifications_v2');
     // Reset recycle market local cache so stale inventory does not reappear after a purge
     localStorage.removeItem('sort_market_stocks');
     localStorage.removeItem('sort_market_sales');
     localStorage.removeItem('sort_market_version');
-    // Stale dismissal ids would hide nothing once the feed is cleared, but
-    // leaving them behind would mark any recycled notification id as read.
-    clearAllDismissals();
 
     // Ensure all student points and warnings are zeroed out
     const cleanUsers = DEFAULT_USERS.map(u => ({
@@ -1031,7 +1054,6 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setOffenses([]);
     setCalendarEvents(DEFAULT_CALENDAR);
     setSyncLogs([]);
-    setNotifications([]);
 
     // Call Express API to purge backend database tables (also resets recycle market inventory)
     apiService.purgeDatabase().catch(err => {
@@ -1075,18 +1097,6 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const targetReport = reports.find(r => r.id === reportId);
     if (!targetReport) return;
 
-    // Reports newly covered by this verification (whole stream, matching the
-    // optimistic update below). Already-verified members are excluded so a
-    // repeat click never double-notifies a reporter.
-    const newlyVerified = reports.filter(r =>
-      !r.isVerified && (
-        r.id === reportId ||
-        (r.locationName.toLowerCase() === targetReport.locationName.toLowerCase() &&
-          r.category === targetReport.category &&
-          !isTerminalReport(r))
-      )
-    );
-
     // Optimistically mark as verified locally (no point calculations client-side)
     setReports(prev => prev.map(r => {
       if (r.id === reportId || (
@@ -1099,12 +1109,9 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return r;
     }));
 
-    // Send verification to server — server is the single source of truth for points
-    apiService.verifyReport(reportId).then(async (result) => {
-      // Only the first successful verification notifies the reporters.
-      if (result && !result.alreadyProcessed) {
-        addNotifications(buildVerifiedNotifications(newlyVerified));
-      }
+    // Send verification to server — server is the single source of truth for
+    // points and owns the reporter verification alert.
+    apiService.verifyReport(reportId).then(async () => {
       // Full refresh: the server may have awarded points to the entire stream,
       // not just this one report. A full refresh guarantees authoritative data.
       try {
@@ -1148,11 +1155,9 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     // "unlock" a finished report either.
     if (!target || isTerminalReport(target)) return;
 
-    // Collect stream members before updating state: notifications are a side
-    // effect and must never run inside a setState updater (StrictMode would
-    // invoke it twice and duplicate every alert).
+    // Collect stream members before updating state: the optimistic update must
+    // mirror the server's stream-wide dispatch (verify-then-dispatch below).
     const streamMembers = reports.filter(r => isDispatchableStreamMember(r, target));
-    const dispatchDrafts = buildDispatchNotifications(streamMembers, mrfName);
 
     // Optimistically update local state
     setReports(prev => prev.map(r => isDispatchableStreamMember(r, target) ? {
@@ -1168,14 +1173,14 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     // verification and dispatch are stream-wide server-side, so approve every
     // sibling up front to keep the optimistic stream update consistent.
     const streamMemberIds = streamMembers.map((r) => r.id);
-    apiService.verifyReportsBatch(streamMemberIds)
+    apiService.verifyReportsBatch(streamMemberIds, { silentNotifications: true })
       .then(() => apiService.updateReportStatus(reportId, {
         status: 'DISPATCHED',
         assignedMrfId: mrfId,
       }))
       .then(async () => {
-        // Only notify reporters once the server has accepted the dispatch.
-        addNotifications(dispatchDrafts);
+        // The server emits the dispatch alert to the assigned MRF staffer and
+        // every reporter after the status commit.
         // Full refresh to get authoritative server state
         try {
           const serverReports = await apiService.getReports();
@@ -1199,8 +1204,6 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
 
   const verifyReportsBatch = async (reportIds: string[]): Promise<void> => {
-    const newlyVerified = reports.filter(r => reportIds.includes(r.id) && !r.isVerified);
-
     // Optimistically mark all as verified locally
     setReports(prev => prev.map(r => {
       if (reportIds.includes(r.id)) {
@@ -1210,10 +1213,8 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }));
 
     try {
-      const result = await apiService.verifyReportsBatch(reportIds);
-      if (result && result.summary && result.summary.totalProcessed > 0) {
-        addNotifications(buildVerifiedNotifications(newlyVerified));
-      }
+      // The server emits the reporter verification alerts after the commit.
+      await apiService.verifyReportsBatch(reportIds);
 
       // Full refresh: the server awards points to the entire stream per group,
       // not just the selected reports. A full refresh guarantees authoritative data.
@@ -1262,7 +1263,6 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       settings,
       calendarEvents,
       syncLogs,
-      notifications,
       isAuthenticated,
       login,
       logout,
@@ -1280,9 +1280,7 @@ export const MockDataProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       resetDatabase,
       addOffense,
       deductPoints,
-      claimCertificate,
-      dismissNotification,
-      clearNotificationsForUser: clearUserNotifications
+      claimCertificate
     }}>
       {children}
     </MockDataContext.Provider>

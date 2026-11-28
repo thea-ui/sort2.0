@@ -81,7 +81,7 @@ test('student: thumbnail opens only the lightbox; Escape closes the detail modal
   });
 
   await page.goto('/');
-  await page.getByRole('button', { name: 'Activity' }).first().click();
+  await page.getByRole('button', { name: 'Activity', exact: true }).first().click();
 
   const card = page.getByText('Audit Fixture Overflow').first();
   await expect(card).toBeVisible({ timeout: 25_000 });
@@ -113,9 +113,10 @@ test('student overview does not fabricate rank or today counts without data', as
   });
 
   await page.goto('/');
-  await expect(page.getByText("Today's Campus Reports")).toBeVisible({ timeout: 25_000 });
+  const todayPulse = page.getByRole('region', { name: /today's campus reports/i });
+  await expect(todayPulse).toBeVisible({ timeout: 25_000 });
   // No reports today -> 0, not the lifetime count.
-  await expect(page.getByText("Today's Campus Reports").locator('xpath=ancestor::button').getByText('0', { exact: true })).toBeVisible();
+  await expect(todayPulse.getByText('0', { exact: true })).toBeVisible();
   // No fabricated #1 rank while unranked.
   await expect(page.getByText('Rank #1', { exact: true })).toHaveCount(0);
 });

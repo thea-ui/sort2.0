@@ -7,9 +7,9 @@
       "hours": 0
     },
     {
-      "action": "DEDUCT",
-      "points": 10,
-      "hours": 0
+      "action": "SUSPENSION",
+      "points": 0,
+      "hours": 1
     },
     {
       "action": "DEDUCT",

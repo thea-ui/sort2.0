@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { User, Role } from '../types';
 import { apiService, storeRefreshToken, clearRefreshToken, type LoginPortal } from '../services/api';
+import { clearUserPhotoCache } from '../services/userPhotos';
 
 export type LoginResult =
   | { ok: true; user: User; offlineAuth?: boolean }
@@ -26,6 +27,7 @@ export function useAuthState() {
         setIsAuthenticated(true);
       }
     }).catch(() => {
+      clearUserPhotoCache();
       sessionStorage.removeItem('sortv2_token');
       sessionStorage.removeItem('sort_auth');
       setIsAuthenticated(false);
@@ -43,6 +45,7 @@ export function useAuthState() {
         sessionStorage.removeItem('sortv2_token');
         sessionStorage.removeItem('sortv2_user_id');
         sessionStorage.removeItem('sort_auth');
+        clearUserPhotoCache();
         setIsAuthenticated(false);
       }
     }, REFRESH_INTERVAL_MS);
@@ -89,6 +92,7 @@ export function useAuthState() {
     if (userId) clearRefreshToken(userId);
     sessionStorage.removeItem('sortv2_token');
     sessionStorage.removeItem('sortv2_user_id');
+    clearUserPhotoCache();
     setIsAuthenticated(false);
     sessionStorage.setItem('sort_auth', 'false');
   };

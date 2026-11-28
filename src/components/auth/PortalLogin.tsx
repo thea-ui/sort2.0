@@ -10,7 +10,6 @@ import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { FormBanner } from '../common/InlineBanner';
 import { PixelGridBackground, PIXEL_GRID_WASH } from '../layout/PixelGridBackground';
-import { CARD_SHADOW } from '../ui/Card';
 
 export type StaffPortal = 'ADMIN' | 'MRF';
 
@@ -29,12 +28,12 @@ export interface PortalLoginConfig {
   badge: string;
   /** Badge tint — amber for admin, emerald for MRF. */
   badgeClassName: string;
-  /** Descriptor under the wordmark, e.g. `System Administration Portal`. */
+  /** Portal name highlighted in the sign-in prompt, e.g. `Administration Portal`. */
+  portalName: string;
+  /** Descriptor under the wordmark on the brand panel, e.g. `System Administration Portal`. */
   portalTitle: string;
   /** Glyph shown on the primary action. */
   signInIcon: LucideIcon;
-  footerIcon: LucideIcon;
-  footerText: string;
   /** Four capability bullets on the brand panel. */
   features: PortalFeature[];
 }
@@ -47,14 +46,16 @@ interface PortalLoginProps {
 /**
  * Staff sign-in screen shared by the Admin console and the MRF terminal.
  *
- * Mirror of the SMART portal login (split brand panel + form panel) rebuilt from
- * SORT's design system: semantic surface tokens, the shell's pixel-grid backdrop,
- * hero-height fields (44px) with icon tiles, and the tenant brand
- * (`--theme-primary`) for the panel and primary action — never a hardcoded hex.
+ * Mirrors the SMART portal login: split brand panel (school identity, wordmark
+ * lockup, featured capabilities) beside a pixel-grid panel holding a single
+ * card with a brand header, left-aligned welcome copy, inline-icon fields and
+ * one brand-colored primary action. Tokens are SORT's semantic surfaces; the
+ * panel and action follow the tenant brand (`--theme-primary`) — never a
+ * hardcoded hex.
  */
 export const PortalLogin: React.FC<PortalLoginProps> = ({ config, onNavigate }) => {
   const { login, logout } = useMockData();
-  const { schoolName, schoolAcronym, address, logoUrl, brandingSource } = useTheme();
+  const { schoolName, schoolAcronym, logoUrl, brandingSource } = useTheme();
   const brandIdentity = resolveBrandIdentity({ schoolName, schoolAcronym, logoUrl, brandingSource });
 
   const [identifier, setIdentifier] = useState('');
@@ -77,7 +78,7 @@ export const PortalLogin: React.FC<PortalLoginProps> = ({ config, onNavigate }) 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!identifier.trim() || !password.trim()) {
-      setErrorMsg('Employee ID and password are required.');
+      setErrorMsg('Employee ID/email and password are required.');
       return;
     }
     setLoading(true);
@@ -105,112 +106,112 @@ export const PortalLogin: React.FC<PortalLoginProps> = ({ config, onNavigate }) 
     }
   };
 
-  const { signInIcon: SignInIcon, footerIcon: FooterIcon } = config;
-
-  const brandHeader = (
-    <div className="flex items-center gap-2">
-      <span className="text-4xl font-bold tracking-tight text-white">SORT</span>
-      <span className={`px-2 py-0.5 text-xs font-bold rounded text-white shadow-sm ${config.badgeClassName}`}>
-        {config.badge}
-      </span>
-    </div>
-  );
+  const { signInIcon: SignInIcon } = config;
 
   return (
-    <div className="min-h-screen flex" style={{ backgroundColor: '#f8fafc', backgroundImage: PIXEL_GRID_WASH }}>
+    <div
+      className="min-h-screen flex"
+      style={{ backgroundColor: '#f8fafc', backgroundImage: PIXEL_GRID_WASH }}
+    >
       {/* ── Brand panel (lg and up) ─────────────────────────────────────────── */}
-      <div className="hidden lg:flex lg:w-[55%] xl:w-3/5 relative overflow-hidden bg-[var(--theme-primary)] shrink-0">
-        <div className="relative z-10 flex flex-col justify-center py-12 xl:py-16 px-12 xl:px-20 text-white w-full h-full">
-          <div className="mb-6">
-            {brandHeader}
-            <p className="text-white text-sm font-bold max-w-md mt-1">{config.portalTitle}</p>
-          </div>
-
-          <div className="space-y-3 mb-6">
-            <h1 className="text-2xl font-bold leading-tight tracking-tight text-white">
+      <aside className="hidden lg:flex lg:w-[55%] xl:w-3/5 relative overflow-hidden bg-[var(--theme-primary)] shrink-0">
+        <div className="relative z-10 flex w-full flex-col justify-center px-12 py-12 text-white xl:px-20 xl:py-16">
+          <div>
+            <p className="text-lg xl:text-xl font-bold uppercase leading-tight tracking-wide text-white">
               {brandIdentity.displayName}
-            </h1>
-            {address && <p className="text-white text-sm font-bold">{address}</p>}
-            <div className="flex flex-col gap-1.5 mt-3">
-              <p className="text-white text-sm font-bold">
-                DepEd Public School Waste Reporting and Recovery Tracking Portal
-              </p>
-            </div>
+            </p>
+            <p className="mt-1 text-sm font-medium text-white/75">
+              Waste Reporting and Recovery Tracking System
+            </p>
           </div>
 
-          <div className="grid gap-2.5 max-w-xl">
+          <div className="mt-10">
+            <div className="flex items-center gap-3">
+              <span className="text-5xl xl:text-6xl font-bold leading-none tracking-tight text-white">
+                SORT
+              </span>
+              <span
+                className={`rounded-md px-2 py-0.5 text-xs font-bold uppercase text-white shadow-sm ${config.badgeClassName}`}
+              >
+                {config.badge}
+              </span>
+            </div>
+            <p className="mt-3 text-lg font-medium text-white/90">{config.portalTitle}</p>
+          </div>
+
+          <div className="mt-8 grid max-w-xl gap-3">
             {config.features.map(({ icon: Icon, title, description }) => (
               <div
                 key={title}
-                className="flex items-center gap-3 p-3 rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 hover:bg-white/10 hover:border-white/20 group transition-all duration-300"
+                className="group flex items-center gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm transition-all duration-300 hover:border-white/20 hover:bg-white/10"
               >
-                <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center group-hover:scale-110 transition-transform shrink-0">
-                  <Icon className="w-5 h-5 text-white" />
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 transition-transform duration-300 group-hover:scale-110">
+                  <Icon className="h-5 w-5 text-white" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-white">{title}</h3>
-                  <p className="text-white text-sm font-semibold">{description}</p>
+                  <h2 className="text-lg font-bold leading-tight text-white">{title}</h2>
+                  <p className="mt-0.5 text-sm font-medium text-white/75">{description}</p>
                 </div>
               </div>
             ))}
           </div>
         </div>
-
-        <div className="absolute bottom-8 left-12 xl:left-20 flex items-center gap-3 text-white/50 text-sm">
-          <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
-            <FooterIcon className="w-4 h-4 text-white" />
-          </div>
-          <span>{config.footerText}</span>
-        </div>
-      </div>
+      </aside>
 
       {/* ── Form panel ──────────────────────────────────────────────────────── */}
-      <div className="relative w-full lg:w-[45%] xl:w-2/5 flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-y-auto">
+      <main className="relative w-full lg:w-[45%] xl:w-2/5 flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-y-auto">
         <PixelGridBackground position="absolute" wash={false} />
 
-        <div className="relative z-10 w-full max-w-[420px]">
-          {/* Mobile brand header — the brand panel is hidden below lg */}
-          <div className="lg:hidden flex items-center justify-center gap-3 mb-6">
-            <div className="w-12 h-12 rounded-full flex items-center justify-center shadow-lg overflow-hidden bg-card border border-border shrink-0">
-              <SortLogo size={32} showText={false} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-bold text-foreground">SORT</span>
-                <span className={`px-2 py-0.5 text-xs font-bold rounded text-white ${config.badgeClassName}`}>
-                  {config.badge}
-                </span>
+        <div className="relative z-10 w-full max-w-[460px]">
+          <div className="overflow-hidden rounded-3xl border border-border bg-card shadow-[0_24px_64px_-24px_rgba(15,23,42,0.25)]">
+            {/* Brand header — mirrors the SMART card lockup, and doubles as the
+                only branding on mobile where the brand panel is hidden. */}
+            <div className="flex items-center gap-3 border-b border-border/70 px-6 py-5 sm:px-8">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-card shadow-sm">
+                <SortLogo size={36} showText={false} />
               </div>
-              <p className="text-xs text-muted-foreground">{brandIdentity.displayName}</p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-lg font-bold tracking-tight text-foreground">SORT</span>
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase text-white ${config.badgeClassName}`}
+                  >
+                    {config.badge}
+                  </span>
+                </div>
+                {!brandIdentity.isDefault && (
+                  <p
+                    className="mt-0.5 truncate text-[11px] font-semibold uppercase leading-tight tracking-wide text-muted-foreground"
+                    title={brandIdentity.displayName}
+                  >
+                    {brandIdentity.displayName}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
 
-          <div className={`bg-card border border-border rounded-2xl overflow-hidden ${CARD_SHADOW}`}>
-            <div className="flex flex-col items-center space-y-1 text-center px-8 pt-8">
-              <div className="w-14 h-14 rounded-full flex items-center justify-center shadow-lg overflow-hidden bg-card border border-border">
-                <SortLogo size={40} showText={false} />
-              </div>
-              <h2 className="text-2xl font-bold text-foreground tracking-tight pt-2">Welcome Back</h2>
-              <p className="tracking-wide uppercase text-muted-foreground text-sm font-normal mt-1 leading-relaxed">
-                Sign in to your {config.badge.toLowerCase()} account to manage{' '}
-                <span className="font-semibold text-primary">SORT</span>
+            <div className="px-6 pb-8 pt-6 sm:px-8">
+              <h1 className="text-[26px] font-bold leading-tight tracking-tight text-foreground">
+                Welcome back
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Sign in to access the{' '}
+                <span className="font-semibold text-primary">{config.portalName}</span>
               </p>
-            </div>
 
-            <div className="px-8 pb-8 pt-4">
-              {errorMsg && <FormBanner variant="error" title={errorMsg} />}
+              {errorMsg && (
+                <div className="mt-4">
+                  <FormBanner variant="error" title={errorMsg} />
+                </div>
+              )}
 
-              <form onSubmit={handleSubmit} className="space-y-3">
-                <div className="space-y-1.5">
+              <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+                <div className="space-y-2">
                   <label htmlFor="portal-identifier" className="text-sm font-medium text-foreground">
-                    Employee ID
+                    Employee ID or Email
                   </label>
-                  <div className="relative group">
-                    <div className="absolute left-0 top-0 bottom-0 w-11 flex items-center justify-center pointer-events-none z-10">
-                      <div className="w-8 h-8 rounded-lg bg-muted group-focus-within:bg-border flex items-center justify-center transition-colors duration-200">
-                        <User className="w-4 h-4 text-muted-foreground" />
-                      </div>
-                    </div>
+                  <div className="relative">
+                    <User className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="portal-identifier"
                       name="identifier"
@@ -218,24 +219,22 @@ export const PortalLogin: React.FC<PortalLoginProps> = ({ config, onNavigate }) 
                       required
                       autoFocus
                       autoComplete="username"
-                      placeholder="Enter Employee ID"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      placeholder="Enter your ID or email"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
-                      className="h-11 rounded-xl bg-card pl-12"
+                      className="h-11 rounded-xl bg-muted/40 pl-10"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <label htmlFor="portal-password" className="text-sm font-medium text-foreground">
                     Password
                   </label>
-                  <div className="relative group">
-                    <div className="absolute left-0 top-0 bottom-0 w-11 flex items-center justify-center pointer-events-none z-10">
-                      <div className="w-8 h-8 rounded-lg bg-muted group-focus-within:bg-border flex items-center justify-center transition-colors duration-200">
-                        <Lock className="w-4 h-4 text-muted-foreground" />
-                      </div>
-                    </div>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                       id="portal-password"
                       name="password"
@@ -245,22 +244,22 @@ export const PortalLogin: React.FC<PortalLoginProps> = ({ config, onNavigate }) 
                       placeholder="Enter your password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="h-11 rounded-xl bg-card pl-12 pr-11"
+                      className="h-11 rounded-xl bg-muted/40 pl-10 pr-12"
                     />
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="icon-sm"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                       onClick={() => setShowPassword((v) => !v)}
-                      className="absolute right-1.5 top-1/2 -translate-y-1/2"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 bg-card"
                     >
                       {showPassword ? <EyeOff /> : <Eye />}
                     </Button>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-sm py-1">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-sm">
                   <label className="flex items-center gap-2 cursor-pointer group select-none">
                     <span className="relative flex items-center justify-center">
                       <input
@@ -285,9 +284,9 @@ export const PortalLogin: React.FC<PortalLoginProps> = ({ config, onNavigate }) 
                       Remember me
                     </span>
                   </label>
-                  <span className="text-xs font-medium text-muted-foreground select-none">
-                    Contact System Admin
-                  </span>
+                  <p className="ml-auto text-right text-xs font-medium text-muted-foreground">
+                    Forgot password? Contact the System Admin.
+                  </p>
                 </div>
 
                 <Button
@@ -308,15 +307,10 @@ export const PortalLogin: React.FC<PortalLoginProps> = ({ config, onNavigate }) 
                   )}
                 </Button>
               </form>
-
-              <p className="text-[11px] text-muted-foreground text-center mt-4 leading-relaxed">
-                By signing in, you agree to our <span className="text-primary">Terms</span> and{' '}
-                <span className="text-primary">Privacy Policy</span>
-              </p>
             </div>
           </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 };
