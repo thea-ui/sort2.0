@@ -24,8 +24,8 @@ export const PublicLanding: React.FC<PublicLandingProps> = ({ onNavigate }) => {
 
       {/* TIER 3: THE COMMUNITY & LOGISTICS HUB (60/40 Split) */}
       <section className="bg-[var(--background)]">
-        <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-5">
+        <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
+          <div className="grid grid-cols-1 gap-5 sm:gap-8 lg:grid-cols-5">
             {/* LEFT: Campus Hall of Fame (60%) */}
             <div className="lg:col-span-3">
               <LeaderboardCard />

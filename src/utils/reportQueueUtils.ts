@@ -181,6 +181,20 @@ export function getCategoryStyle(category?: string): string {
   return 'bg-amber-100 text-amber-700 border-amber-200';
 }
 
+export function getUrgencyLabel(urgency?: string): string {
+  const value = (urgency || 'MEDIUM').toUpperCase();
+  if (value === 'HIGH') return 'High';
+  if (value === 'LOW') return 'Low';
+  return 'Medium';
+}
+
+export function getUrgencyStyle(urgency?: string): string {
+  const value = (urgency || 'MEDIUM').toUpperCase();
+  if (value === 'HIGH') return 'bg-rose-50 text-rose-700 border-rose-200';
+  if (value === 'LOW') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+  return 'bg-amber-50 text-amber-800 border-amber-200';
+}
+
 /** Offense escalation by prior warning count: 1st warns, 2nd deducts, 3rd+ suspends. */
 export function computeOffenseSeverity(warningsCount = 0): OffenseSeverity {
   return suggestSeverity(warningsCount);

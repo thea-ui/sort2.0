@@ -338,6 +338,7 @@ export const MRFDashboard: React.FC<MRFDashboardProps> = ({ activeTab, setActive
     cat: ItemizedRecyclableCategory,
     buyerName?: string,
     pricePerKg?: number,
+    receiptPhoto?: string | null,
   ): Promise<boolean> => {
     const stockItem = stocksRecord[cat.id];
     const currentKg = stockItem ? stockItem.accumulatedKg : 0;
@@ -347,7 +348,7 @@ export const MRFDashboard: React.FC<MRFDashboardProps> = ({ activeTab, setActive
     }
 
     try {
-      const tx = await sellBatch(cat.id, buyerName, pricePerKg);
+      const tx = await sellBatch(cat.id, buyerName, pricePerKg, receiptPhoto);
       const soldKg = tx ? tx.weightKg : 0;
       const revenue = tx ? tx.totalRevenue : 0;
       const remainingKg = Math.max(0, currentKg - soldKg);

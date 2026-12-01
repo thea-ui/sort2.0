@@ -85,15 +85,17 @@ export const HubRowDetailModal: React.FC<HubRowDetailModalProps> = ({ detail, on
           onClick={(event) => event.stopPropagation()}
         >
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close record details"
-            className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors cursor-pointer z-20"
+            title="Close"
+            className="absolute top-4 right-4 z-20 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--text-strong)]/10 bg-[var(--text-strong)]/5 text-[var(--text-strong)]/80 shadow-sm transition-colors hover:border-[var(--danger)]/25 hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]"
           >
-            <X size={18} />
+            <X size={18} strokeWidth={2.5} />
           </button>
 
           {/* Header: chips + title */}
-          <div className="flex items-start gap-3 border-b border-gray-100 pb-3 pr-8">
+          <div className="flex items-start gap-3 border-b border-gray-100 pb-3 pr-12">
             <div className="h-11 w-11 rounded-2xl bg-[color-mix(in_srgb,var(--accent)_15%,white)] text-[var(--accent)] flex items-center justify-center font-bold shrink-0">
               <Eye size={22} />
             </div>

@@ -84,7 +84,7 @@ export const ROLE_PERMISSIONS: Record<
   ADMIN: {
     title: 'System Access',
     icon: Crown,
-    items: ['Full system configuration', 'User & role management', 'Audit log review', 'Platform-wide analytics'],
+    items: ['Full system configuration', 'User & role management', 'Audit log review', 'Platform-wide analysis'],
   },
   MRF: {
     title: 'Operations Access',

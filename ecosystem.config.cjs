@@ -1,50 +1,40 @@
 /**
- * PM2 process model for SORTv2 (Phase 6).
+ * PM2 dev-stack process model for SORTv2.
  *
- *   sort-api     — HTTP API only (RUN_SCHEDULERS=false), capped heap.
- *   sort-worker  — cron/interval owner (sync, bin reset, ATLAS, branding).
+ * Prefixed names (`sort-*`) let this share one PM2 daemon with SMART, which
+ * owns the bare `server` / `client` apps. Ports are isolated too:
+ *   SORT  -> API :5000, Vite :5174
+ *   SMART -> API :5003, Vite :5173
  *
- * Commands:
- *   npm --prefix server run build
- *   pm2 start ecosystem.config.cjs
- *   pm2 save
+ * The production API on :5001 (Tailscale Funnel target) is NOT part of this
+ * list; it is supervised by the Windows Scheduled Task
+ * "SORTv2 Production API (5001)". See ecosystem.prod.config.cjs for the
+ * portable PM2 equivalent.
  *
- * The frontend (`dist/`) is served by the reverse proxy/static host; this file
- * only manages backend processes.
+ * Start:  npm run pm2:start
+ * Stop:   npm run pm2:stop
+ * Logs:   npm run pm2:logs
  */
 module.exports = {
   apps: [
     {
-      name: 'sort-api',
+      name: 'sort-server',
       cwd: './server',
-      script: 'dist/index.js',
-      instances: 1,
-      exec_mode: 'fork',
-      node_args: '--max-old-space-size=384',
-      max_memory_restart: '512M',
+      script: './node_modules/tsx/dist/cli.mjs',
+      args: 'watch src/index.ts',
       autorestart: true,
-      restart_delay: 2000,
-      kill_timeout: 10000,
+      max_restarts: 10,
+      watch: false,
       env: {
-        NODE_ENV: 'production',
-        RUN_SCHEDULERS: 'false',
+        PORT: '5000',
       },
     },
     {
-      name: 'sort-worker',
-      cwd: './server',
-      script: 'dist/worker.js',
-      instances: 1,
-      exec_mode: 'fork',
-      node_args: '--max-old-space-size=256',
-      max_memory_restart: '384M',
+      name: 'sort-client',
+      cwd: '.',
+      script: './scripts/wait-for-server.cjs',
       autorestart: true,
-      restart_delay: 5000,
-      kill_timeout: 30000,
-      env: {
-        NODE_ENV: 'production',
-        RUN_SCHEDULERS: 'true',
-      },
+      watch: false,
     },
   ],
 };

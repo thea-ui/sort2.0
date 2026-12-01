@@ -13,12 +13,12 @@ Run it in this order — it follows the real operational loop.
 | 1 | **Cold start** | Open the app in a **fresh browser profile** | "The landing page loads with no cached state — no spinner, no setup." |
 | 2 | **Public monitoring** | Point at the Hall of Fame + campuses feed | "Live campus data is public; no login needed for transparency." |
 | 3 | **Privacy notice** | Point at the notice under the login card | "Credentials are verified by EnrollPro. For outages SORT keeps only a salted, bcrypt hash of the last verified password — never plaintext — RA 10173." |
-| 4 | **Learner login** | `202600000015` / `DepEd2026!` | "Students sign in with their LRN." |
+| 4 | **Learner login** | `202200000000` / `DepEd2026!` | "Students sign in with their LRN." |
 | 5 | **Report** | Report → pick a station → pick a category → **Demo Photo** → Submit | "Biodegradable, Non-Biodegradable, Recyclable and **Hazardous** — the DepEd DO 5 s. 2014 streams, with the mandated bin colours." |
 | 6 | **Duplicate guard** | Immediately try the same bin again | "The system refuses a second report per bin until MRF clears it — anti-abuse by design." |
 | 7 | **Admin verify** | Login `1234501` / `DepEdSY2026!` → Reports → **Verify All** | "Verification is a hard gate." |
 | 8 | **Dispatch** | **Dispatch Collector** — note it was *disabled* until verified | "Assignment is role-checked and only unlocks after verification." |
-| 9 | **MRF completion** | Login `1234503` / `DepEd2026!_` → Dispatches → **Complete & Finish** | "The MRF operator closes the task." |
+| 9 | **MRF completion** | Login `1234503` / `DepEd2026!` → Dispatches → **Complete & Finish** | "The MRF operator closes the task." |
 | 10 | **Points + certificate** | Back as the student → Eco-Points rose → **Certificate Vault** → download PDF | "Points are awarded on verified collection, and certificates are issued with a serial." |
 
 **Before you start:** set `certificatePointThreshold` to ~200 (Admin → Settings) — otherwise step 10 cannot be shown.
@@ -32,10 +32,10 @@ Run it in this order — it follows the real operational loop.
 |---|---|---|---|---|---|
 | TC-01 | Cold start, empty storage | Fresh profile, no token/cache | Landing + login visible | Landing rendered, **0 console errors** | PASS |
 | TC-02 | Loader escape hatch | Clear all `sort_*` keys, reload | Landing renders | Landing renders | PASS |
-| TC-03 | Student login | `202600000015` / `DepEd2026!` | STUDENT session | role=STUDENT, dashboard loads | PASS |
+| TC-03 | Student login | `202200000000` / `DepEd2026!` | STUDENT session | role=STUDENT, dashboard loads | PASS |
 | TC-04 | Teacher login | `1000005` / `DepEd2026!` | TEACHER session | role=TEACHER | PASS |
 | TC-05 | Admin login | `1234501` / `DepEdSY2026!` | ADMIN session | role=ADMIN, Admin Console | PASS |
-| TC-06 | MRF login | `1234503` / `DepEd2026!_` | MRF session | role=MRF, MRF Terminal | PASS |
+| TC-06 | MRF login | `1234503` / `DepEd2026!` | MRF session | role=MRF, MRF Terminal | PASS |
 | TC-07 | Forged admin token | Token signed with the old default secret | Rejected | **HTTP 401** (was **200** before the fix) | PASS |
 | TC-08 | Anonymous config read | `GET /api/settings` with no token | 401 | 401 | PASS |
 | TC-09 | Anonymous config write | `PATCH /api/settings` no token | 401 | 401 | PASS |

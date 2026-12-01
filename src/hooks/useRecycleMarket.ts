@@ -24,6 +24,7 @@ export interface SaleTransaction {
   totalRevenue: number;
   buyerName: string;
   soldAt: string;
+  receiptPhotoUrl?: string | null;
 }
 
 const MARKET_STORAGE_VERSION = 'sort_v13_clean_stocks';
@@ -128,6 +129,7 @@ async function fetchMarketData(): Promise<void> {
         totalRevenue: st.totalRevenue,
         buyerName: st.buyerName,
         soldAt: typeof st.soldAt === 'string' ? st.soldAt.replace('T', ' ').substring(0, 16) : new Date(st.soldAt).toISOString().replace('T', ' ').substring(0, 16),
+        receiptPhotoUrl: st.receiptPhotoUrl ?? null,
       }));
       if (JSON.stringify(formatted) !== JSON.stringify(current.salesHistory)) {
         next.salesHistory = formatted;
@@ -247,7 +249,12 @@ export function useRecycleMarket() {
     broadcastChange();
   };
 
-  const sellBatch = async (categoryCode: string, buyerName?: string, pricePerKg?: number) => {
+  const sellBatch = async (
+    categoryCode: string,
+    buyerName?: string,
+    pricePerKg?: number,
+    receiptPhoto?: string | null,
+  ) => {
     const currentItem = state.stocksRecord[categoryCode];
     if (!currentItem || currentItem.accumulatedKg <= 0) return null;
 
@@ -258,7 +265,12 @@ export function useRecycleMarket() {
 
     // No fabricated local transaction: the callers display the returned sale as
     // revenue, so a failed API call must reject instead of inventing one.
-    const res = await apiService.sellMarketBatch({ categoryCode, buyerName, pricePerKg: price });
+    const res = await apiService.sellMarketBatch({
+      categoryCode,
+      buyerName,
+      pricePerKg: price,
+      receiptPhoto: receiptPhoto ?? null,
+    });
     if (!res || !res.transaction) {
       throw new Error('The vendor sale was not recorded by the server.');
     }

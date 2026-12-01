@@ -147,10 +147,11 @@ export const DialogContent: React.FC<DialogContentProps> = ({
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label="Close"
+            title="Close"
             data-slot="dialog-close"
-            className="absolute top-3 right-3 inline-flex size-7 items-center justify-center rounded-full text-foreground/70 transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 cursor-pointer"
+            className="absolute top-3 right-3 inline-flex size-10 sm:size-9 cursor-pointer items-center justify-center rounded-full border border-foreground/10 bg-foreground/5 text-foreground/80 shadow-sm transition-colors outline-none hover:border-destructive/25 hover:bg-destructive/10 hover:text-destructive focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           >
-            <X className="size-4" />
+            <X className="size-5 sm:size-[18px]" strokeWidth={2.5} />
             <span className="sr-only">Close</span>
           </button>
         )}

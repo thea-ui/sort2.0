@@ -220,7 +220,12 @@ export const AdminChallengesTab: React.FC = () => {
       {editing && <ChallengeFormModal challenge={editing} onClose={() => { setEditing(null); loadChallenges(); }} showToast={showToast} />}
 
       {deleteConfirm && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDeleteConfirm(null);
+          }}
+        >
           <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
             <h3 className="text-lg font-bold text-[var(--text-strong)] mb-2">Delete Challenge?</h3>
             <p className="text-sm text-[var(--text-strong)]/60 mb-4">"{deleteConfirm.title}" will be permanently deleted. {deleteConfirm.hasProgress && 'Users have progress — consider deactivating instead.'}</p>
@@ -233,7 +238,12 @@ export const AdminChallengesTab: React.FC = () => {
       )}
 
       {deactivateConfirm && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setDeactivateConfirm(null);
+          }}
+        >
           <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl">
             <div className="flex items-center gap-2 mb-2">
               <AlertTriangle size={18} className="text-amber-500" />
@@ -316,11 +326,24 @@ const ChallengeFormModal: React.FC<{
     : `${parseInt(target) || 0} reports`;
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+    <div
+      className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="bg-white rounded-2xl p-6 max-w-lg w-full shadow-xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-[var(--text-strong)]">{isEdit ? 'Edit Challenge' : 'Create Challenge'}</h3>
-          <button onClick={onClose} className="p-1 rounded-lg hover:bg-gray-100 cursor-pointer"><X size={18} /></button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close challenge editor"
+            title="Close"
+            className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--text-strong)]/10 bg-[var(--text-strong)]/5 text-[var(--text-strong)]/80 shadow-sm transition-colors hover:border-[var(--danger)]/25 hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]"
+          >
+            <X size={18} strokeWidth={2.5} />
+          </button>
         </div>
 
         {error && <div className="mb-4 p-3 bg-rose-50 border border-rose-200 rounded-xl text-sm text-rose-700">{error}</div>}

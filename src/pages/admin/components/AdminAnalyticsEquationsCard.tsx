@@ -154,7 +154,7 @@ export const AdminAnalyticsEquationsCard: React.FC<AdminAnalyticsEquationsCardPr
               <span className="text-xs font-semibold text-[var(--text-strong)]/40">• System Synchronized</span>
             </div>
             <h3 className="text-lg font-extrabold text-[var(--text-strong)] tracking-tight mt-1">
-              Analytics Governance & Calculation Formulas
+              Analysis Governance & Calculation Formulas
             </h3>
             <p className="text-xs text-[var(--text-strong)]/50 mt-0.5">
               Formal equations and real-time parameter substitutions governing operational metrics across SORTv2

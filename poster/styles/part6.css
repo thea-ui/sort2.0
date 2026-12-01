@@ -1,0 +1,414 @@
+.intro-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 0.13in;
+}
+
+.intro-quote { margin-top: 0; font-size: 20pt; }
+
+.intro-bottom .gap-grid { margin-top: 0.04in; }
+
+.intro-bottom .intro-foot { margin-top: 0.04in; }
+
+.gap {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.gap span:last-child { font-size: 8pt; }
+
+.gi { background: rgba(220, 38, 38, 0.2); }
+
+.recent {
+  padding: 0.07in 0.09in;
+  border-radius: 0.07in;
+  border: 0.006in solid var(--line);
+  background: #fff;
+}
+
+.recent-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 4.6pt;
+  letter-spacing: 0.06em;
+  color: #7d8a83;
+  padding-bottom: 0.035in;
+}
+
+.recent-row {
+  display: grid;
+  grid-template-columns: 0.06in 1fr auto;
+  align-items: center;
+  gap: 0.05in;
+  padding-top: 0.035in;
+  font-size: 5.4pt;
+  color: #51625a;
+}
+
+.recent-row b { font-family: var(--mono); font-size: 5.2pt; color: var(--accent-dark); }
+
+.rr-dot { width: 0.05in; height: 0.05in; border-radius: 50%; background: var(--accent); }
+
+.impact-mini {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.045in;
+}
+
+.impact-mini div {
+  padding: 0.06in;
+  border-radius: 0.06in;
+  background: var(--accent-wash);
+  border: 0.006in solid rgba(0, 167, 124, 0.12);
+}
+
+.impact-mini small {
+  display: block;
+  font-size: 4.3pt;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #7d8a83;
+}
+
+.impact-mini b {
+  display: block;
+  margin-top: 0.02in;
+  font-family: var(--mono);
+  font-size: 6.2pt;
+  color: var(--forest);
+}
+
+.chip-live small, .chip-score small { font-size: 4.5pt; }
+
+.chip-live b, .chip-score b { font-size: 7.2pt; }
+
+.stat span { font-size: 8.8pt; }
+
+.stat b { font-size: 31pt; }
+
+.footer { margin-top: 0.19in; }
+
+/* ---------- ROUND 6: HERO SCALE + MAP SUMMARY ---------- */
+.laptop { width: 8.05in; top: 0.96in; }
+
+.phone { width: 2.5in; height: 5.05in; top: 1.4in; left: 0.12in; }
+
+.orbit { width: 8.75in; height: 6.55in; top: 0.05in; }
+
+.chip-live { right: 1.05in; top: 0.16in; }
+
+.chip-score { left: 2.92in; bottom: 0.1in; }
+
+.map-summary {
+  position: absolute;
+  left: 0.12in;
+  top: 0.12in;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.07in;
+  padding: 0.07in 0.09in;
+  border-radius: 0.07in;
+  background: rgba(255, 255, 255, 0.96);
+  border: 0.006in solid var(--line);
+  box-shadow: 0 0.03in 0.1in rgba(0, 39, 29, 0.08);
+}
+
+.map-summary b {
+  font-size: 15pt;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--forest);
+}
+
+.map-summary span {
+  font-size: 5pt;
+  line-height: 1.25;
+  color: #69776f;
+}
+
+.phone-drop, .photo-drop { min-height: 1.12in; }
+
+/* ---------- ROUND 7: TIGHTEN TOP, FEATURE MAP ---------- */
+.row-one { height: 4.8in; }
+
+.shot-grid { height: 6.9in; }
+
+.loop-dot { width: 0.36in; height: 0.36in; }
+
+.loop-dot .i { width: 0.16in; height: 0.16in; }
+
+.loop-step span { font-size: 7.6pt; }
+
+.gap span:last-child { font-size: 8.4pt; }
+
+.gi { width: 0.34in; height: 0.34in; }
+
+.intro-quote { font-size: 21pt; }
+
+.map-tag {
+  position: absolute;
+  right: 0.12in;
+  bottom: 0.12in;
+  z-index: 2;
+  padding: 0.05in 0.075in;
+  border-radius: 0.04in;
+  background: rgba(255, 255, 255, 0.9);
+  border: 0.006in solid var(--line);
+  font-family: var(--mono);
+  font-size: 4.5pt;
+  letter-spacing: 0.07em;
+  color: #7d8a83;
+}
+
+.footer { margin-top: 0.19in; }
+
+.keywords { font-size: 7.5pt; }
+
+/* ---------- ROUND 8: GALLERY LEGIBILITY + BYLINE ---------- */
+.authors { font-size: 13.2pt; }
+
+.program { font-size: 10.6pt; }
+
+.advisers { font-size: 9.8pt; }
+
+.pin-dot { width: 0.3in; height: 0.3in; }
+
+.pin-label { font-size: 6.7pt; padding: 0.028in 0.055in; }
+
+.map-legend { font-size: 6pt; padding: 0.09in 0.1in; }
+
+.map-summary b { font-size: 16.5pt; }
+
+.map-summary span { font-size: 5.5pt; }
+
+.dispatch-card { width: 3.3in; padding: 0.15in; }
+
+.dispatch-card b { font-size: 9.2pt; }
+
+.dispatch-card p { font-size: 6.4pt; }
+
+.dispatch-card .dc-top { font-size: 6.2pt; }
+
+.da-primary, .da-ghost { font-size: 6.2pt; }
+
+.map-tag { font-size: 5pt; }
+
+.ledger { padding: 0.18in; }
+
+.ledger-kpi { padding: 0.09in; }
+
+.ledger-kpi small { font-size: 6pt; }
+
+.ledger-kpi b { font-size: 18pt; }
+
+.ledger-kpi b em { font-size: 6.2pt; }
+
+.lt-head { font-size: 5.3pt; }
+
+.lt-row { padding: 0.072in 0; }
+
+.lt-name { font-size: 7.5pt; }
+
+.lt-name .mi { width: 0.23in; height: 0.23in; }
+
+.lt-name .mi .i { width: 0.12in; height: 0.12in; }
+
+.lt-row b { font-size: 7.8pt; }
+
+.lt-row span { font-size: 6.8pt; }
+
+.recent { padding: 0.08in 0.1in; }
+
+.recent-head { font-size: 5pt; }
+
+.recent-row { font-size: 5.9pt; padding-top: 0.042in; }
+
+.recent-row b { font-size: 5.7pt; }
+
+.rr-dot { width: 0.055in; height: 0.055in; }
+
+.trend-head { font-size: 6.4pt; }
+
+.trend-bars { height: 0.72in; }
+
+.trend-months { font-size: 4.4pt; }
+
+.threshold-card { padding: 0.12in; }
+
+.threshold-card .tc-top { font-size: 6.7pt; }
+
+.threshold-card .tc-top span { font-size: 5pt; }
+
+.th-status { font-size: 5.8pt; }
+
+.th-progress { height: 0.1in; }
+
+.recog { padding: 0.16in; }
+
+.cert { padding: 0.14in; }
+
+.cert-top { font-size: 5.4pt; }
+
+.cert b { font-size: 11.2pt; }
+
+.cert p { font-size: 6.2pt; }
+
+.cert-seal { width: 0.56in; height: 0.56in; }
+
+.pt { padding: 0.075in 0; }
+
+.pt b { font-size: 7.6pt; }
+
+.pt span { font-size: 4.5pt; }
+
+.grade-head { font-size: 6.8pt; }
+
+.grade-row { font-size: 6.2pt; grid-template-columns: 0.48in 1fr 0.4in; }
+
+.grade-row .gt { height: 0.08in; }
+
+.grade-row b { font-size: 5.4pt; }
+
+.impact-mini div { padding: 0.075in; }
+
+.impact-mini small { font-size: 4.8pt; }
+
+.impact-mini b { font-size: 7pt; }
+
+.recog-rules div { font-size: 6.3pt; }
+
+.recog-rules .i { width: 0.11in; height: 0.11in; }
+
+.recog-foot { font-size: 5.6pt; }
+
+.dash { height: 3.92in; }
+
+.mini-list { padding: 0.07in 0.09in; }
+
+.mini-item { padding-top: 0.05in; }
+
+.mini-item b { font-size: 5.1pt; }
+
+.mini-item small { font-size: 4pt; }
+
+.grade-row:first-child:not(.top) .gt i { background: var(--accent); }
+
+.dash-chart {
+  margin-top: 0.08in;
+  padding: 0.06in 0.08in 0.04in;
+  border-radius: 0.07in;
+  background: #fff;
+  border: 0.008in solid var(--line);
+}
+
+.dash-chart .mini-head { font-size: 4.4pt; }
+
+.dash-chart svg { display: block; width: 100%; height: 0.5in; margin-top: 0.02in; }
+
+/* ---------- REAL SCREENSHOTS ---------- */
+.laptop-shot {
+  display: block;
+  width: 100%;
+  height: 3.92in;
+  object-fit: cover;
+  object-position: top left;
+  background: #fff;
+  border-radius: 0 0 0.04in 0.04in;
+}
+
+.phone-screen {
+  padding: 0;
+  background: #f7fbf9;
+}
+
+.real-phone-shot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 0.25in;
+}
+
+.shot-media {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+}
+
+.shot-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+}
+
+.map-media img {
+  object-position: top center;
+}
+
+.contain-media {
+  padding: 0.13in;
+  background: linear-gradient(160deg, #eefaf5, #f8fdfa);
+}
+
+.contain-media img {
+  object-fit: contain;
+  object-position: center;
+}
+
+.showcase-media {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse 4.4in 4in at 50% 45%, rgba(0, 167, 124, 0.16), transparent 70%),
+    linear-gradient(160deg, #e9f9f2, #f7fdfa);
+}
+
+.showcase-media::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0, 39, 29, 0.045) 0.008in, transparent 0.008in),
+    linear-gradient(90deg, rgba(0, 39, 29, 0.045) 0.008in, transparent 0.008in);
+  background-size: 0.32in 0.32in;
+  pointer-events: none;
+}
+
+.showcase-orbit {
+  position: absolute;
+  width: 4.3in;
+  height: 4.3in;
+  border: 0.014in dashed rgba(0, 167, 124, 0.3);
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.32in rgba(0, 167, 124, 0.05);
+}
+
+.showcase-phone {
+  position: relative;
+  z-index: 2;
+  width: 2.58in;
+  height: 5.34in;
+  padding: 0.055in;
+  border-radius: 0.34in;
+  background: linear-gradient(160deg, #1b2e24, #07110c);
+  border: 0.012in solid rgba(255, 255, 255, 0.2);
+  transform: rotate(-1.4deg);
+  box-shadow: 0 0.24in 0.48in rgba(0, 39, 29, 0.3);
+}
+
+.showcase-phone img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 0.29in;
+}

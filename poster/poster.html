@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>S.O.R.T. Capstone Poster — Smart Operational Recovery &amp; Tracking System</title>
+<link rel="stylesheet" href="poster.css" />
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></symbol>
+  <symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.5 12.5 17 22l-5-3-5 3 1.5-9.5"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="0.6"/><rect x="12" y="8" width="3" height="10" rx="0.6"/><rect x="17" y="4" width="3" height="14" rx="0.6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="m19 6-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></symbol>
+  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 3v18"/><path d="M5 7h14"/><path d="m7 7-4 8h8L7 7Z"/><path d="m17 7-4 8h8l-4-8Z"/><path d="M8 21h8"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.9 5.8L20 10.7l-6.1 1.9L12 18.4l-1.9-5.8L4 10.7l6.1-1.9L12 3Z"/><path d="M19 16v4"/><path d="M17 18h4"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><rect x="1" y="5" width="14" height="12" rx="2"/><path d="M15 9h4l3 3v5h-7"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15"/><path d="M15 6v15"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.14.5.53.9 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></symbol>
+</svg>
+
+<div class="sheet">
+
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <div class="inst">
+          <div class="logo-tile"><img src="assets/sort-logo.png" alt="S.O.R.T. logo" /></div>
+          <div class="inst-text">
+            <span>CARLOS HILADO MEMORIAL STATE UNIVERSITY</span>
+            <small>College of Computer Studies &middot; Alijis Campus, Bacolod City</small>
+          </div>
+        </div>
+
+        <div class="eyebrow">CAPSTONE RESEARCH &middot; 2026</div>
+
+        <h1 class="wordmark">S<span class="dot">.</span>O<span class="dot">.</span>R<span class="dot">.</span>T<span class="dot">.</span></h1>
+
+        <div class="full-title">Smart Operational Recovery &amp; Tracking System
+          <span>for School-Based Material Recovery Facility</span>
+        </div>
+
+        <div class="tagline">
+          <span>REPORT</span>
+          <svg class="i"><use href="#i-arrow-right"/></svg>
+          <span>RECOVER</span>
+          <svg class="i"><use href="#i-arrow-right"/></svg>
+          <span>RECOGNIZE</span>
+        </div>
+
+        <div class="byline">
+          <div class="authors">Eva Jane M. Dolar &middot; Princess Terana Caram R. Henson &middot; Anessa Julia S. Malabago &middot; Althea B. Nacion</div>
+          <div class="program">Bachelor of Science in Information Technology</div>
+          <div class="advisers">Advisers: <b>Dr. Marites Manganti</b> &middot; <b>Dr. Jayrelle Sy</b></div>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-hidden="true">
+        <div class="orbit"></div>
+
+        <div class="laptop">
+          <div class="laptop-screen">
+            <div class="browser">
+              <i></i><i></i><i></i>
+              <div class="browser-url">sort / admin / overview</div>
+            </div>
+            <img class="laptop-shot" src="shots/admin-overview-laptop.png" alt="SORT admin dashboard with recovery, participation, and campus metrics" />
+          </div>
+          <div class="laptop-base"></div>
+        </div>
+
+        <div class="phone">
+          <div class="phone-screen"><img class="real-phone-shot" src="shots/student-report.png" alt="SORT student report form with photo evidence and map location" /></div>
+        </div>
+
+        <div class="float-chip chip-score">
+          <span class="fi"><svg class="i" style="width:.13in;height:.13in"><use href="#i-award"/></svg></span>
+          <span><small>ISO/IEC 25010</small><b>4.60 &middot; Excellent</b></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="module-strip">
+      <div class="module">
+        <span class="m-icon"><svg class="i"><use href="#i-scale"/></svg></span>
+        <span><b>Recovery Logging</b><small>01 &middot; BY TYPE &amp; WEIGHT</small></span>
+      </div>
+      <div class="module">
+        <span class="m-icon"><svg class="i"><use href="#i-map"/></svg></span>
+        <span><b>Bin Map &amp; Dispatch</b><small>02 &middot; LIVE LOCATIONS</small></span>
+      </div>
+      <div class="module">
+        <span class="m-icon"><svg class="i"><use href="#i-camera"/></svg></span>
+        <span><b>Student Reporting</b><small>03 &middot; PHOTO + PIN</small></span>
+      </div>
+      <div class="module">
+        <span class="m-icon"><svg class="i"><use href="#i-award"/></svg></span>
+        <span><b>Points &amp; Certificates</b><small>04 &middot; AUTO-AWARDED</small></span>
+      </div>
+      <div class="module">
+        <span class="m-icon"><svg class="i"><use href="#i-chart"/></svg></span>
+        <span><b>Impact Analytics</b><small>05 &middot; GRADE INSIGHTS</small></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="main">
+
+    <section class="row row-one">
+      <article class="card abstract">
+        <div class="card-head">
+          <span class="sec-num">01</span>
+          <h2 class="sec-title">Abstract</h2>
+          <span class="sec-kicker">One platform &middot; one recovery loop</span>
+        </div>
+        <div class="abstract-main">
+          <p class="body">School-based Material Recovery Facilities still rely on manual logging, delaying bin clearance and hiding recovery data. <strong>S.O.R.T.</strong> unifies photo-based bin reporting, map-tagged locations, real-time dispatch, weight-based recovery logging, automated points and certificates, and impact analytics in one responsive platform. All ten test cases passed (98% average); 25 respondents rated it <strong>Excellent (4.60/5)</strong> under ISO/IEC 25010.</p>
+          <div class="proof-stack" aria-hidden="true">
+            <div class="proof"><b>98<em>%</em></b><span>Functional test pass rate</span></div>
+            <div class="proof gold"><b>4.60<em>/5</em></b><span>ISO overall &middot; Excellent</span></div>
+            <div class="proof"><b>5</b><span>Integrated modules</span></div>
+          </div>
+        </div>
+        <div class="loop" aria-hidden="true">
+          <div class="loop-step"><span class="loop-dot"><svg class="i"><use href="#i-camera"/></svg></span><span>Report</span></div>
+          <div class="loop-step"><span class="loop-dot"><svg class="i"><use href="#i-check-circle"/></svg></span><span>Verify</span></div>
+          <div class="loop-step"><span class="loop-dot"><svg class="i"><use href="#i-truck"/></svg></span><span>Dispatch</span></div>
+          <div class="loop-step"><span class="loop-dot"><svg class="i"><use href="#i-scale"/></svg></span><span>Recover</span></div>
+          <div class="loop-step"><span class="loop-dot"><svg class="i"><use href="#i-award"/></svg></span><span>Recognize</span></div>
+          <div class="loop-step"><span class="loop-dot"><svg class="i"><use href="#i-chart"/></svg></span><span>Analyze</span></div>
+        </div>
+      </article>
+
+      <article class="card intro">
+        <div class="card-head">
+          <span class="sec-num">02</span>
+          <h2 class="sec-title">Introduction</h2>
+        </div>
+        <p class="body">Republic Act 9003 mandates segregation and recovery, yet many school MRFs still depend on paper logs and reactive collection. Full bins wait, recovered weight is hard to audit, and student effort goes unrecognized. <strong>S.O.R.T.</strong> closes that loop, connecting every report to a verifiable response, a recovery record, and recognition.</p>
+        <div class="intro-bottom">
+          <div class="intro-quote">From report to recovery,<br><em>in one loop.</em></div>
+          <div class="gap-grid" aria-hidden="true">
+            <div class="gap"><span class="gi"><svg class="i"><use href="#i-clock"/></svg></span><span>Late<br>reports</span></div>
+            <div class="gap"><span class="gi"><svg class="i"><use href="#i-file"/></svg></span><span>Untracked<br>recovery</span></div>
+            <div class="gap"><span class="gi"><svg class="i"><use href="#i-award"/></svg></span><span>Unrecognized<br>effort</span></div>
+          </div>
+          <div class="intro-foot">
+            <span class="ra-pill"><svg class="i"><use href="#i-shield"/></svg> RA 9003</span>
+            <span class="loop-tag">CLOSE THE LOOP</span>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="row row-two">
+      <article class="card method">
+        <div class="card-head">
+          <span class="sec-num">03</span>
+          <h2 class="sec-title">Methodology</h2>
+        </div>
+        <div class="method-grid">
+          <div>
+            <p class="method-body"><strong>Descriptive-developmental research</strong> using an Iterative Waterfall SDLC. Built with React, TypeScript, PostgreSQL, and Prisma, supported by AI-assisted iteration. Five IT professionals ran ten functional test cases; 25 respondents&mdash;students, faculty, MRF staff, administrators, and IT experts&mdash;evaluated quality with <strong>ISO/IEC 25010:2011</strong>.</p>
+            <div class="eval-grid">
+              <div class="eval"><b>5 &middot; 10</b><span>IT experts &middot; functional test cases</span></div>
+              <div class="eval"><b>25 &middot; 32</b><span>Respondents &middot; evaluation items</span></div>
+            </div>
+            <div class="tech">
+              <span>React</span><span>TypeScript</span><span>PostgreSQL</span><span>Prisma</span>
+            </div>
+            <div class="mix">
+              <div class="mix-head"><span>Evaluation respondents</span><span>n = 25</span></div>
+              <div class="mix-bar"><i style="width:68%"></i><i style="width:20%"></i><i style="width:8%"></i><i style="width:4%"></i></div>
+              <div class="mix-legend">
+                <span>Students &amp; faculty <b>17</b></span>
+                <span>IT experts <b>5</b></span>
+                <span>MRF <b>2</b></span>
+                <span>Admin <b>1</b></span>
+              </div>
+            </div>
+          </div>
+          <div class="phases" aria-hidden="true">
+            <div class="phase"><b>01</b><span class="ph-t"><strong>Planning</strong><small>Scope &amp; users</small></span><svg class="i"><use href="#i-arrow-right"/></svg></div>
+            <div class="phase"><b>02</b><span class="ph-t"><strong>Requirements</strong><small>Functional needs</small></span><svg class="i"><use href="#i-arrow-right"/></svg></div>
+            <div class="phase"><b>03</b><span class="ph-t"><strong>Design</strong><small>Architecture &amp; data</small></span><svg class="i"><use href="#i-arrow-right"/></svg></div>
+            <div class="phase"><b>04</b><span class="ph-t"><strong>Development</strong><small>AI-assisted build</small></span><svg class="i"><use href="#i-arrow-right"/></svg></div>
+            <div class="phase"><b>05</b><span class="ph-t"><strong>Testing</strong><small>Test &amp; refine</small></span><svg class="i"><use href="#i-arrow-right"/></svg></div>
+            <div class="phase"><b>06</b><span class="ph-t"><strong>Deployment &amp; Maintenance</strong><small>Launch &amp; sustain</small></span><svg class="i"><use href="#i-check"/></svg></div>
+            <div class="loop-note"><svg class="i"><use href="#i-refresh"/></svg> ITERATIVE LOOPS REFINE EACH RELEASE</div>
+          </div>
+        </div>
+        <div class="method-footer">
+          <div><small>DESIGN</small><b>Descriptive&ndash;Developmental</b></div>
+          <div><small>MEASURE</small><b>ISO/IEC 25010:2011</b></div>
+          <div><small>VALIDATE</small><b>5 experts &middot; 25 users</b></div>
+        </div>
+      </article>
+
+      <article class="card results">
+        <div class="card-head">
+          <span class="sec-num">04</span>
+          <h2 class="sec-title">Results &amp; Discussion</h2>
+          <span class="sec-kicker">ISO/IEC 25010:2011</span>
+        </div>
+        <div class="result-top">
+          <div class="score-hero">
+            <div class="score-label">OVERALL MEAN SCORE</div>
+            <div class="score-line"><span class="score-num">4.60</span><span class="score-den">/ 5.00</span></div>
+            <div class="excellent"><svg class="i"><use href="#i-award"/></svg> EXCELLENT</div>
+            <div class="score-meta">25 respondents &middot; 32 evaluation items &middot; five-point Likert scale</div>
+            <div class="pass-card"><b>98%</b><span><strong>10 / 10 test cases</strong>functional testing pass rate</span></div>
+          </div>
+          <div class="bars">
+            <div class="iso-row"><label>Functional Suitability</label><span class="iso-track"><i style="width:95%"></i></span><strong>4.75</strong></div>
+            <div class="iso-row"><label>Maintainability</label><span class="iso-track"><i style="width:94.4%"></i></span><strong>4.72</strong></div>
+            <div class="iso-row"><label>Portability</label><span class="iso-track"><i style="width:93.8%"></i></span><strong>4.69</strong></div>
+            <div class="iso-row"><label>Security</label><span class="iso-track"><i style="width:92.4%"></i></span><strong>4.62</strong></div>
+            <div class="iso-row"><label>Usability</label><span class="iso-track"><i style="width:91.8%"></i></span><strong>4.59</strong></div>
+            <div class="iso-row"><label>Compatibility</label><span class="iso-track"><i style="width:91.6%"></i></span><strong>4.58</strong></div>
+            <div class="iso-row"><label>Reliability</label><span class="iso-track"><i style="width:89.8%"></i></span><strong>4.49</strong></div>
+            <div class="iso-row"><label>Performance Efficiency</label><span class="iso-track"><i style="width:87%"></i></span><strong>4.35</strong></div>
+          </div>
+        </div>
+        <p class="result-note">All test cases passed. Staff validated tagged reports, dispatched collectors, and logged recovered material by type and weight. Points and certificates were awarded automatically; dashboards surfaced grade-level participation and batch-sale thresholds. <strong>Functional Suitability</strong> earned the highest rating among eight Excellent characteristics.</p>
+        <div class="test-strip">
+          <div class="ts-head">
+            <b>Functional testing</b>
+            <span><strong>10/10</strong> test cases passed &middot; <strong>98%</strong> average pass rate</span>
+          </div>
+          <div class="tt">
+            <div class="tt-col">
+              <div class="tt-row"><span class="tid">TC-01</span><span class="tdesc">Login with valid credentials</span><b>PASS</b></div>
+              <div class="tt-row"><span class="tid">TC-02</span><span class="tdesc">Photo + map-tagged bin report</span><b>PASS</b></div>
+              <div class="tt-row"><span class="tid">TC-03</span><span class="tdesc">Admin validates pending report</span><b>PASS</b></div>
+              <div class="tt-row"><span class="tid">TC-04</span><span class="tdesc">MRF personnel assignment</span><b>PASS</b></div>
+              <div class="tt-row"><span class="tid">TC-05</span><span class="tdesc">Weight-based material logging</span><b>PASS</b></div>
+            </div>
+            <div class="tt-col">
+              <div class="tt-row"><span class="tid">TC-06</span><span class="tdesc">Points credited on collection</span><b>PASS</b></div>
+              <div class="tt-row"><span class="tid">TC-07</span><span class="tdesc">Certificate qualification</span><b>PASS</b></div>
+              <div class="tt-row"><span class="tid">TC-08</span><span class="tdesc">Inventory + recovery metrics</span><b>PASS</b></div>
+              <div class="tt-row"><span class="tid">TC-09</span><span class="tdesc">Batch-sale threshold alert</span><b>PASS</b></div>
+              <div class="tt-row"><span class="tid">TC-10</span><span class="tdesc">Grade-level participation metrics</span><b>PASS</b></div>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="stats" aria-label="Study at a glance">
+      <div class="stat">
+        <span class="stat-ic"><svg class="i"><use href="#i-layers"/></svg></span>
+        <div><b>5</b><span>integrated modules</span></div>
+      </div>
+      <div class="stat">
+        <span class="stat-ic"><svg class="i"><use href="#i-check-circle"/></svg></span>
+        <div><b>10<em>/10</em></b><span>test cases passed</span></div>
+      </div>
+      <div class="stat">
+        <span class="stat-ic"><svg class="i"><use href="#i-users"/></svg></span>
+        <div><b>25</b><span>evaluation respondents</span></div>
+      </div>
+      <div class="stat">
+        <span class="stat-ic"><svg class="i"><use href="#i-award"/></svg></span>
+        <div><b>8<em>/8</em></b><span>characteristics rated excellent</span></div>
+      </div>
+    </section>
+
+    <section class="gallery">
+      <div class="gallery-head">
+        <div class="g-head-left">
+          <small>SYSTEM SHOWCASE</small>
+          <h2>One loop, from report to recovery.</h2>
+        </div>
+        <span class="g-note"><svg class="i"><use href="#i-check-circle"/></svg> CAPTURED FROM THE SYSTEM</span>
+      </div>
+
+      <div class="shot-grid">
+        <figure class="shot">
+          <div class="shot-head">
+            <svg class="i"><use href="#i-map"/></svg>
+            <b>Campus Bin Map</b>
+            <span class="live-pill">LIVE</span>
+            <small>8 stations</small>
+          </div>
+          <div class="shot-media map-media"><img src="shots/admin-bin-map-main.png" alt="SORT live campus bin map with station statuses and dispatch queue" /></div>
+          <div class="figcap"><b>A</b> One live map for bin status and MRF dispatch.</div>
+        </figure>
+
+        <figure class="shot">
+          <div class="shot-head">
+            <svg class="i"><use href="#i-scale"/></svg>
+            <b>Material Recovery</b>
+            <small>THIS QUARTER</small>
+          </div>
+          <div class="shot-media contain-media"><img src="shots/admin-recovery-card.png" alt="SORT recovered waste composition with material weights and stream distribution" /></div>
+          <div class="figcap"><b>B</b> Material recovery tracked by stream, weight, and value.</div>
+        </figure>
+
+        <figure class="shot">
+          <div class="shot-head">
+            <svg class="i"><use href="#i-award"/></svg>
+            <b>Recognition &amp; Impact</b>
+            <small>Q2</small>
+          </div>
+          <div class="shot-media showcase-media"><div class="showcase-orbit"></div><div class="showcase-phone"><img src="shots/student-home.png" alt="SORT student eco snapshot showing 342 points, first rank, and certificate unlocked" /></div></div>
+          <div class="figcap"><b>C</b> Points, rank, and certificate progress update automatically.</div>
+        </figure>
+      </div>
+    </section>
+
+    <section class="row row-four">
+      <article class="card conclusion">
+        <div>
+          <div class="card-head">
+            <span class="sec-num">05</span>
+            <h2 class="sec-title">Conclusion</h2>
+          </div>
+          <p class="concl-body"><strong>S.O.R.T.</strong> unifies MRF operations, participatory reporting, and recognition in one responsive platform, rated Excellent for software quality.</p>
+          <div class="concl-actions">
+            <span class="badge-excellent"><svg class="i"><use href="#i-award"/></svg> 4.60 / 5 &middot; EXCELLENT</span>
+            <span class="concl-note">VALIDATED WITH 25 RESPONDENTS</span>
+          </div>
+        </div>
+        <div class="recs">
+          <div class="recs-kicker"><b>Recommendations</b><small>06 &middot; NEXT</small></div>
+          <div class="rec-list">
+            <div class="rec"><span class="ri"><svg class="i"><use href="#i-target"/></svg></span><span>IoT smart-bin fill sensors</span></div>
+            <div class="rec"><span class="ri"><svg class="i"><use href="#i-sparkles"/></svg></span><span>AI-assisted waste classification</span></div>
+            <div class="rec"><span class="ri"><svg class="i"><use href="#i-refresh"/></svg></span><span>Offline capture with auto-sync</span></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+  </main>
+
+  <footer class="footer">
+    <div class="foot-brand">
+      <img src="assets/sort-logo.png" alt="" />
+      <div><b>Carlos Hilado Memorial State University</b><small>College of Computer Studies &middot; Alijis Campus</small></div>
+    </div>
+    <div class="keywords"><b>Keywords:</b> school-based MRF &middot; participatory reporting &middot; material recovery &middot; staff dispatch &middot; green gamification &middot; ISO/IEC 25010</div>
+    <span class="foot-year">CAPSTONE COLLOQUIUM 2026</span>
+  </footer>
+
+</div>
+</body>
+</html>

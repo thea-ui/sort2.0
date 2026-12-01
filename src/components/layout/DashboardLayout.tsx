@@ -48,6 +48,9 @@ const SEVERITY_BY_TYPE: Record<NotificationType, NotificationSeverity> = {
   ACCOUNT_WARNING: 'warning',
   REWARD_UNLOCKED: 'info',
   REWARD_RELEASED: 'info',
+  MARKET_APPROVAL_REQUIRED: 'warning',
+  MARKET_READY_FOR_SALE: 'warning',
+  MARKET_SOLD: 'info',
 };
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -97,7 +100,13 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   };
 
   const handleSelectNotification = (id: string) => {
+    const notification = notifications.find((item) => item.id === id);
+    const isMarketNotification = notification?.type.startsWith('MARKET_') === true;
     handleDismissNotification(id);
+    if (isMarketNotification) {
+      setActiveTab(isMRF ? 'mrf-market' : 'admin-collections');
+      return;
+    }
     setActiveTab(isMRF ? 'dispatches' : 'admin-reports');
   };
 

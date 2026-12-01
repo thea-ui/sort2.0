@@ -7,6 +7,7 @@ import {
   Coins,
   FolderTree,
   Package,
+  ReceiptText,
   Scale,
 } from 'lucide-react';
 import { RECYCLABLE_CATEGORIES, ItemizedRecyclableCategory } from '../MRFDashboard';
@@ -15,6 +16,9 @@ import { RECYCLABLE_CATEGORY_ICONS } from '../../../utils/materialMeta';
 import { formatLongDate } from '../../../utils/dateFormat';
 import { LedgerSheetTable, SheetColumn } from '../../admin/components/LedgerSheetTable';
 import { AppModal } from '../../../components/common/AppModal';
+import { PhotoLightbox } from '../../../components/common/PhotoLightbox';
+import { useReportPhoto } from '../../../hooks/useReportPhoto';
+import { SaleReceiptUpload } from './SaleReceiptUpload';
 
 interface MRFMarketTabProps {
   stocksRecord: Record<string, MarketStockItem>;
@@ -23,6 +27,7 @@ interface MRFMarketTabProps {
     cat: ItemizedRecyclableCategory,
     buyerName?: string,
     pricePerKg?: number,
+    receiptPhoto?: string | null,
   ) => Promise<boolean>;
 }
 
@@ -54,6 +59,10 @@ export const MRFMarketTab: React.FC<MRFMarketTabProps> = ({
   const [priceDraft, setPriceDraft] = useState('');
   const [sellModalOpen, setSellModalOpen] = useState(false);
   const [selling, setSelling] = useState(false);
+  const [receiptDraft, setReceiptDraft] = useState<string | null>(null);
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+
+  const receiptPreviewSrc = useReportPhoto(receiptPreviewUrl);
 
   const selectedCategory = useMemo(
     () => RECYCLABLE_CATEGORIES.find((cat) => cat.id === activeCategoryId) ?? null,
@@ -133,6 +142,25 @@ export const MRFMarketTab: React.FC<MRFMarketTabProps> = ({
         ),
       },
       {
+        key: 'receipt',
+        label: 'Receipt',
+        align: 'center',
+        value: (sale) => (sale.receiptPhotoUrl ? 1 : 0),
+        render: (sale) =>
+          sale.receiptPhotoUrl ? (
+            <button
+              type="button"
+              onClick={() => setReceiptPreviewUrl(sale.receiptPhotoUrl ?? null)}
+              aria-label={`View proof of payment from ${sale.buyerName || 'vendor'}`}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-[var(--accent)]/25 bg-[var(--accent)]/10 px-2.5 py-1 text-[10px] font-bold text-[var(--accent-dark)] transition hover:bg-[var(--accent)]/20"
+            >
+              <ReceiptText size={11} /> View
+            </button>
+          ) : (
+            <span className="text-[var(--text-strong)]/25">—</span>
+          ),
+      },
+      {
         key: 'kilos',
         label: 'Total Kilos',
         align: 'right',
@@ -186,11 +214,17 @@ export const MRFMarketTab: React.FC<MRFMarketTabProps> = ({
     if (!selectedView || !buyerDraft.trim() || !priceValid) return;
     setSelling(true);
     try {
-      const ok = await handleSellBatch(selectedView.cat, buyerDraft.trim(), parsedPrice);
+      const ok = await handleSellBatch(
+        selectedView.cat,
+        buyerDraft.trim(),
+        parsedPrice,
+        receiptDraft
+      );
       if (ok) {
         setSellModalOpen(false);
         setBuyerDraft('');
         setPriceDraft('');
+        setReceiptDraft(null);
       }
     } finally {
       setSelling(false);
@@ -328,6 +362,7 @@ export const MRFMarketTab: React.FC<MRFMarketTabProps> = ({
                     onClick={() => {
                       setBuyerDraft('');
                       setPriceDraft('');
+                      setReceiptDraft(null);
                       setSellModalOpen(true);
                     }}
                     className={PRIMARY_BUTTON}
@@ -444,7 +479,7 @@ export const MRFMarketTab: React.FC<MRFMarketTabProps> = ({
                 columns={salesColumns}
                 rows={visibleSales}
                 getRowId={(sale) => sale.id}
-                minWidth="640px"
+                minWidth="760px"
                 hideIndex
                 borderless
                 emptyMessage="No sales match this material."
@@ -463,7 +498,7 @@ export const MRFMarketTab: React.FC<MRFMarketTabProps> = ({
           size="xl"
           icon={<Coins />}
           title={`Sell ${selectedView.cat.shortName} batch`}
-          description={`Record the junk shop and their agreed rate. ${formatKg(sellableKg)} kg will be deducted from stock and the sale is logged in both the MRF and Admin sales histories.`}
+          description={`Record the junk shop and their agreed rate. ${formatKg(sellableKg)} kg will be deducted from stock and the sale is logged in both the MRF and Admin sales histories. Attach a GCash screenshot or receipt photo as optional proof of payment.`}
           confirmLabel="Complete Vendor Sale"
           confirmDisabled={!buyerDraft.trim() || !priceValid || selling}
           loading={selling}
@@ -502,6 +537,14 @@ export const MRFMarketTab: React.FC<MRFMarketTabProps> = ({
             </div>
           </div>
 
+          <div className="mt-4">
+            <SaleReceiptUpload
+              value={receiptDraft}
+              onChange={setReceiptDraft}
+              disabled={selling}
+            />
+          </div>
+
           <div className="mt-4 grid grid-cols-2 gap-4 rounded-2xl border border-[var(--primary)]/10 bg-[var(--background)] p-4">
             <div>
               <span className={MICRO_LABEL}>Selling weight</span>
@@ -516,6 +559,13 @@ export const MRFMarketTab: React.FC<MRFMarketTabProps> = ({
           </div>
         </AppModal>
       )}
+
+      <PhotoLightbox
+        src={receiptPreviewUrl ? receiptPreviewSrc : null}
+        alt="Proof of payment receipt"
+        caption="Payment Receipt"
+        onClose={() => setReceiptPreviewUrl(null)}
+      />
     </div>
   );
 };

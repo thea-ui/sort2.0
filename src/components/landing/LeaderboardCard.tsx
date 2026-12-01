@@ -38,13 +38,13 @@ export const LeaderboardCard: React.FC = () => {
     .slice(0, 10);
 
   const podium = [leaderboard[1], leaderboard[0], leaderboard[2]];
-  const podiumHeights = ['h-20', 'h-28', 'h-16'];
+  const podiumHeights = ['h-16 sm:h-20', 'h-24 sm:h-28', 'h-12 sm:h-16'];
   const podiumOrder = [1, 0, 2]; // 2nd, 1st, 3rd visual order
 
   return (
     <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/80 px-5 py-3.5">
+      <div className="flex items-center justify-between border-b border-gray-100 bg-gray-50/80 px-4 py-3 sm:px-5 sm:py-3.5">
         <div className="flex items-center gap-2">
           <Trophy size={15} className="text-amber-500" strokeWidth={2} />
           <h3 className="text-sm font-bold text-gray-800">Campus Hall of Fame</h3>
@@ -56,7 +56,7 @@ export const LeaderboardCard: React.FC = () => {
       </div>
 
       {/* 3D Metallic Podium */}
-      <div className="flex items-end justify-center gap-4 border-b border-gray-100 bg-gradient-to-b from-gray-50/80 to-white px-4 py-10 sm:gap-6">
+      <div className="flex items-end justify-center gap-3 border-b border-gray-100 bg-gradient-to-b from-gray-50/80 to-white px-3 py-8 sm:gap-6 sm:px-4 sm:py-10">
         {podiumOrder.map((visualIndex) => {
           const user = podium[visualIndex];
           if (!user) return <div key={visualIndex} className="w-20" />;
@@ -73,7 +73,7 @@ export const LeaderboardCard: React.FC = () => {
                 <UserAvatar
                   userId={user.id}
                   name={user.name}
-                  className={`font-black text-white ring-2 shadow-lg ${cfg.ring} ${cfg.glow} ${getAvatarColor(user.name)} ${isFirst ? 'h-16 w-16 text-lg' : 'h-12 w-12 text-sm'}`}
+                  className={`font-black text-white ring-2 shadow-lg ${cfg.ring} ${cfg.glow} ${getAvatarColor(user.name)} ${isFirst ? 'h-14 w-14 text-base sm:h-16 sm:w-16 sm:text-lg' : 'h-11 w-11 text-xs sm:h-12 sm:w-12 sm:text-sm'}`}
                 />
                 <div className={`absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-black ${cfg.badge}`}>
                   {rank === 0 ? <RankIcon size={12} strokeWidth={3} /> : rank + 1}
@@ -86,9 +86,9 @@ export const LeaderboardCard: React.FC = () => {
               </div>
 
               {/* Name */}
-              <div className="text-center max-w-[100px]">
-                <p className="text-[12px] font-bold text-gray-800 leading-tight">{firstWithInitial}</p>
-                <p className="text-[10px] font-semibold text-gray-500 truncate">{last}</p>
+              <div className="max-w-[92px] text-center sm:max-w-[100px]">
+                <p className="text-[11px] font-bold leading-tight text-gray-800 sm:text-[12px]">{firstWithInitial}</p>
+                <p className="truncate text-[10px] font-semibold text-gray-500">{last}</p>
               </div>
 
               {/* Points */}
@@ -113,7 +113,7 @@ export const LeaderboardCard: React.FC = () => {
           const progress = Math.min(100, (user.points / nextTierPoints) * 100);
 
           return (
-            <div key={user.id} className="flex items-center gap-3 px-5 py-3 hover:bg-gray-50/80 transition-colors">
+            <div key={user.id} className="flex items-center gap-2.5 px-4 py-3 transition-colors hover:bg-gray-50/80 sm:gap-3 sm:px-5">
               <span className="w-6 text-center text-xs font-black text-gray-300">#{rank + 1}</span>
               <UserAvatar
                 userId={user.id}
@@ -121,11 +121,11 @@ export const LeaderboardCard: React.FC = () => {
                 className={`h-9 w-9 text-[11px] font-black text-white ${getAvatarColor(user.name)}`}
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-gray-700">{firstWithInitial} <span className="text-gray-400">{last}</span></p>
+                <p className="text-[13px] font-semibold text-gray-700 sm:text-sm">{firstWithInitial} <span className="text-gray-400">{last}</span></p>
               </div>
-              <div className="text-right shrink-0">
+              <div className="shrink-0 text-right">
                 <span className="text-xs font-bold text-gray-500">{user.points.toLocaleString()} pts</span>
-                <div className="mt-1 h-1 w-16 overflow-hidden rounded-full bg-gray-100">
+                <div className="mt-1 h-1 w-12 overflow-hidden rounded-full bg-gray-100 sm:w-16">
                   <div className="h-full rounded-full bg-emerald-400 transition-all" style={{ width: `${progress}%` }} />
                 </div>
               </div>

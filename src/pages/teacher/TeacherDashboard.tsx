@@ -114,6 +114,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ activeTab, s
     setLastSubmittedReport(null);
   };
   const [urgency, setUrgency] = useState<'LOW' | 'MEDIUM' | 'HIGH'>('MEDIUM');
+  const [wasteCategory, setWasteCategory] = useState<BinCategory | null>(null);
   const [selectedMaterials, setSelectedMaterials] = useState<string[]>([]);
   const [otherMaterialLabel, setOtherMaterialLabel] = useState('');
 
@@ -198,8 +199,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ activeTab, s
     }
 
     const isWasteReport = pillarCategory === 'waste';
-    const wasteReportCat = resolveWasteCategory(reportTitle);
-    if (isWasteReport && wasteReportCat === 'RECYCLABLE' && selectedMaterials.length === 0) {
+    if (isWasteReport && !wasteCategory) {
+      toast.error('Select a waste category for this report.');
+      return;
+    }
+    const wasteReportCat: BinCategory = wasteCategory || resolveWasteCategory(reportTitle);
+    if (!isCustomDebrisPin && isWasteReport && wasteReportCat === 'RECYCLABLE' && selectedMaterials.length === 0) {
       toast.error('Select at least one material inside the recyclable bin.');
       return;
     }
@@ -207,7 +212,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ activeTab, s
     setIsSubmitting(true);
     submitTimerRef.current = window.setTimeout(() => {
       const isWaste = pillarCategory === 'waste';
-      const reportCat: BinCategory | 'GENERAL' = isWaste ? resolveWasteCategory(reportTitle) : 'GENERAL';
+      const reportCat: BinCategory | 'GENERAL' = isWaste ? wasteReportCat : 'GENERAL';
       const materialNames = isWaste && reportCat === 'RECYCLABLE'
         ? selectedMaterials.map((code) => materialLabel(code))
         : [];
@@ -235,9 +240,9 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ activeTab, s
           coordinates: gpsCoords || { lat: 14.6000, lng: 120.9850 },
           imageUrl: capturedImage || undefined,
           reportType: isWaste ? 'WASTE' : 'ASSET',
-          materials: isWaste && reportCat === 'RECYCLABLE' ? selectedMaterials : [],
+          materials: !isCustomDebrisPin && isWaste && reportCat === 'RECYCLABLE' ? selectedMaterials : [],
           otherMaterialLabel:
-            isWaste && reportCat === 'RECYCLABLE' && selectedMaterials.includes('others')
+            !isCustomDebrisPin && isWaste && reportCat === 'RECYCLABLE' && selectedMaterials.includes('others')
               ? otherMaterialLabel.trim() || null
               : null,
         });
@@ -272,6 +277,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ activeTab, s
       setCapturedImage(null);
       setGpsCoords(null);
       setIsCustomDebrisPin(false);
+      setWasteCategory(null);
       setSelectedMaterials([]);
       setOtherMaterialLabel('');
       setPillarCategory('waste');
@@ -346,6 +352,8 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({ activeTab, s
           lastSubmittedReport={lastSubmittedReport}
           urgency={urgency}
           setUrgency={setUrgency}
+          wasteCategory={wasteCategory}
+          setWasteCategory={setWasteCategory}
           selectedMaterials={selectedMaterials}
           setSelectedMaterials={setSelectedMaterials}
           otherMaterialLabel={otherMaterialLabel}

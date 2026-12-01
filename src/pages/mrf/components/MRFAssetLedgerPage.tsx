@@ -496,7 +496,15 @@ export const MRFAssetLedgerPage: React.FC<MRFAssetLedgerPageProps> = ({ showToas
                 <span className="text-[9px] font-bold text-white/50 uppercase tracking-wider">Asset Lifecycle</span>
                 <h3 className="text-lg font-bold text-white">Record Asset</h3>
               </div>
-              <button type="button" onClick={() => setShowModal(false)} className="p-1 text-white/40 hover:text-white cursor-pointer"><X size={16} /></button>
+              <button
+                type="button"
+                onClick={() => setShowModal(false)}
+                aria-label="Close record asset form"
+                title="Close"
+                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
+              >
+                <X size={18} strokeWidth={2.5} />
+              </button>
             </div>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div className="space-y-1">

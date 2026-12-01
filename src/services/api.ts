@@ -662,7 +662,7 @@ export const apiService = {
     });
   },
 
-  sellMarketBatch: async (params: { categoryCode: string; buyerName?: string; pricePerKg: number }): Promise<any> => {
+  sellMarketBatch: async (params: { categoryCode: string; buyerName?: string; pricePerKg: number; receiptPhoto?: string | null }): Promise<any> => {
     return fetchAPI('/market/sell-batch', {
       method: 'POST',
       body: JSON.stringify(params),

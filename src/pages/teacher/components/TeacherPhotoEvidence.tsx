@@ -10,6 +10,7 @@ interface TeacherPhotoEvidenceProps {
   setCapturedImage: (img: string | null) => void;
   isCapturing: boolean;
   handleCapture: () => void;
+  stepNumber?: number;
 }
 
 export const TeacherPhotoEvidence: React.FC<TeacherPhotoEvidenceProps> = ({
@@ -17,6 +18,7 @@ export const TeacherPhotoEvidence: React.FC<TeacherPhotoEvidenceProps> = ({
   setCapturedImage,
   isCapturing,
   handleCapture,
+  stepNumber,
 }) => {
   const [showPreviewFull, setShowPreviewFull] = useState(false);
   const { videoRef, canvasRef, isLiveCameraActive, cameraError, startCamera, stopCamera, snapPhoto, toggleCameraFacing } = useLiveCamera({
@@ -28,7 +30,7 @@ export const TeacherPhotoEvidence: React.FC<TeacherPhotoEvidenceProps> = ({
       <div className="flex items-center justify-between">
         <h3 className="text-xs font-bold text-[var(--text-strong)] flex items-center gap-2">
           <Camera size={16} className="text-[var(--accent)]" />
-          <span>Photo Evidence</span>
+          <span>{stepNumber ? `${stepNumber}. ` : ''}Photo Evidence</span>
           <span className="text-rose-500">*</span>
         </h3>
         {capturedImage && (

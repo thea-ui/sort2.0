@@ -5,6 +5,8 @@ import {
   filterQueueReports,
   getCategoryLabel,
   getQueueReportTimeMs,
+  getUrgencyLabel,
+  getUrgencyStyle,
   groupReportsByLocation,
   hasFacultyReporter,
   isAssetReport,
@@ -175,5 +177,23 @@ describe('getCategoryLabel', () => {
     expect(getCategoryLabel('RECYCLABLE')).toBe('Recyclable');
     expect(getCategoryLabel('UNKNOWN_LEGACY')).toBe('Non-Biodegradable');
     expect(getCategoryLabel(undefined)).toBe('Non-Biodegradable');
+  });
+});
+
+describe('getUrgencyLabel', () => {
+  it('maps urgency codes and defaults to medium', () => {
+    expect(getUrgencyLabel('HIGH')).toBe('High');
+    expect(getUrgencyLabel('low')).toBe('Low');
+    expect(getUrgencyLabel('MEDIUM')).toBe('Medium');
+    expect(getUrgencyLabel(undefined)).toBe('Medium');
+  });
+});
+
+describe('getUrgencyStyle', () => {
+  it('uses semantic danger/warning/success tones', () => {
+    expect(getUrgencyStyle('HIGH')).toContain('rose');
+    expect(getUrgencyStyle('MEDIUM')).toContain('amber');
+    expect(getUrgencyStyle('LOW')).toContain('emerald');
+    expect(getUrgencyStyle(undefined)).toContain('amber');
   });
 });

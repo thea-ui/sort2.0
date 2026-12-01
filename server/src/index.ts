@@ -113,8 +113,9 @@ app.use(express.urlencoded({ extended: true }));
 mkdirSync(UPLOADS_DIR, { recursive: true });
 app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '30d', immutable: true }));
 
-// Health Check Endpoint
-app.get('/health', (_req, res) => {
+// Health Check Endpoint. `/api/health` mirrors SMART's convention and is the
+// target of the PM2 client gate (scripts/wait-for-server.cjs).
+app.get(['/health', '/api/health'], (_req, res) => {
   res.json({ status: 'ok', service: 'SORTv2 PostgreSQL Backend', timestamp: new Date().toISOString() });
 });
 

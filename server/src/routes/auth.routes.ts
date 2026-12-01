@@ -367,7 +367,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response): Promise
 
     if (authResult.mustChangePassword || authResult.requiresPasswordReset) {
       console.warn(
-        `[Auth] Login blocked for "${maskId(loginId)}": EnrollPro requires a password change`
+        `[Auth] EnrollPro reports a pending password change for "${maskId(loginId)}"; accepting login without caching the local password`
       );
     }
 

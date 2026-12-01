@@ -94,7 +94,7 @@ export const MRF_NAV_GROUPS: ShellNavGroup[] = [
 /** Admin console navigation, grouped for the collapsible sidebar. */
 export const ADMIN_NAV_GROUPS: ShellNavGroup[] = [
   {
-    title: 'DATA & ANALYTICS',
+    title: 'DATA & ANALYSIS',
     items: [
       { id: 'overview', label: 'Overview', icon: BarChart2 },
       { id: 'admin-leaderboard', label: 'Leaderboard', icon: Trophy },

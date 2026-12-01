@@ -34,11 +34,11 @@ export const FeaturesSection: React.FC = () => {
     const Icon = f.icon;
     const s = ACCENT_STYLES[f.accent];
     return (
-      <div key={f.title} className={`group flex flex-col rounded-2xl border border-gray-200 bg-white p-7 shadow-sm transition-all hover:shadow-md ${className}`}>
-        <div className={`mb-5 flex h-10 w-10 items-center justify-center rounded-xl ring-1 ${s.bg} ${s.ring}`}>
+      <div key={f.title} className={`group flex flex-col rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition-all hover:shadow-md sm:p-7 ${className}`}>
+        <div className={`mb-4 flex h-10 w-10 items-center justify-center rounded-xl ring-1 sm:mb-5 ${s.bg} ${s.ring}`}>
           <Icon size={18} className={s.icon} strokeWidth={1.8} />
         </div>
-        <h3 className="mb-3 text-base font-bold text-gray-900">{f.title}</h3>
+        <h3 className="mb-2 text-base font-bold text-gray-900 sm:mb-3">{f.title}</h3>
         <p className="text-[13px] leading-relaxed text-gray-500">{f.description}</p>
       </div>
     );
@@ -46,9 +46,9 @@ export const FeaturesSection: React.FC = () => {
 
   return (
     <section className="border-b border-gray-200 bg-white">
-      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-24">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-24">
         {/* Section header */}
-        <div className="mb-14 max-w-lg">
+        <div className="mb-8 max-w-lg sm:mb-14">
           <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-[var(--accent)]">
             Platform Capabilities
           </p>
@@ -60,7 +60,7 @@ export const FeaturesSection: React.FC = () => {
         </div>
 
         {/* Bento Grid: Row1 (8/4 split) */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
           {/* Row1 Left — Wide8-col card */}
           <div className="lg:col-span-8">
             {renderCard(ROW1_LEFT)}
@@ -72,7 +72,7 @@ export const FeaturesSection: React.FC = () => {
         </div>
 
         {/* Bento Grid: Row2 (3 equal cards) */}
-        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-6 sm:grid-cols-2 sm:gap-6 lg:grid-cols-3">
           {ROW2.map((f) => renderCard(f))}
         </div>
       </div>

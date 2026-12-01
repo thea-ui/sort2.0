@@ -1,6 +1,6 @@
 import React, { Fragment } from 'react';
-import { Search, MapPin, Compass, Trash2, X, Target, Map as MapIcon, Tag, Check, XCircle, Info, Clock, AlertTriangle } from 'lucide-react';
-import { BinSlot, CAT_META, groupStations, type StationCluster, type BinCategory } from './teacherReportData';
+import { Search, MapPin, Compass, Trash2, X, Target, Map as MapIcon } from 'lucide-react';
+import { CAT_META, groupStations, type StationCluster, type BinCategory } from './teacherReportData';
 import { CampusMapFrame } from '../../../components/map/CampusMapFrame';
 import { MapPinPopover } from '../../../components/map/MapPinPopover';
 
@@ -21,7 +21,6 @@ interface TeacherLocationSelectorProps {
   bins: any[];
   reports: any[];
   stations: ReturnType<typeof groupStations>;
-  activeStation: any;
   selectedItem: string;
   handleItemSelect: (item: string) => void;
   blueprintUrl: string | null;
@@ -31,8 +30,9 @@ interface TeacherLocationSelectorProps {
   setIsCustomDebrisPin: (p: boolean) => void;
   activePopoverStation: string | null;
   setActivePopoverStation: (s: string | null) => void;
-  wasteCategory: string | null;
-  handleSelectWasteCategory: (catType: string, binId?: string | null) => void;
+  wasteCategory: BinCategory | null;
+  handleSelectWasteCategory: (catType: BinCategory, binId?: string | null) => void;
+  onScatteredPin?: () => void;
 }
 
 export const TeacherLocationSelector: React.FC<TeacherLocationSelectorProps> = ({
@@ -45,7 +45,6 @@ export const TeacherLocationSelector: React.FC<TeacherLocationSelectorProps> = (
   isPinningMode,
   setIsPinningMode,
   stations,
-  activeStation,
   blueprintUrl,
   gpsCoords,
   setGpsCoords,
@@ -58,6 +57,7 @@ export const TeacherLocationSelector: React.FC<TeacherLocationSelectorProps> = (
   setSelectedBuilding,
   wasteCategory,
   handleSelectWasteCategory,
+  onScatteredPin,
 }) => {
   const filteredStations = stations.filter(s =>
     s.locationName.toLowerCase().includes(locationSearch.toLowerCase())
@@ -84,7 +84,7 @@ export const TeacherLocationSelector: React.FC<TeacherLocationSelectorProps> = (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <h3 className="text-base font-heading font-bold text-[var(--text-strong)] flex items-center gap-2">
           <MapPin size={18} className="text-[var(--accent)]" />
-          <span>{isWasteCategory ? 'Waste Bin Location' : 'Asset Room Location'}</span>
+          <span>{isWasteCategory ? '1. Waste Bin Location' : '1. Asset Room Location'}</span>
           <span className="text-rose-500">*</span>
         </h3>
 
@@ -141,6 +141,8 @@ export const TeacherLocationSelector: React.FC<TeacherLocationSelectorProps> = (
                     setSelectedLocation('Scattered Debris');
                     setRoomNumber('Scattered Debris');
                     setActivePopoverStation(null);
+                    setIsPinningMode(false);
+                    onScatteredPin?.();
                   },
                   className: isPinningMode ? 'cursor-crosshair' : 'cursor-default',
                 }}
@@ -314,144 +316,8 @@ export const TeacherLocationSelector: React.FC<TeacherLocationSelectorProps> = (
                   className="w-full rounded-2xl border border-gray-200 bg-[#F8FAFC] pl-9 pr-4 py-2.5 text-xs text-[var(--text-strong)] outline-none transition-all focus:border-[var(--accent)] focus:bg-white font-medium"
                 />
               </div>
-              <span className="block pt-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">Campus Locations</span>
-              <div className="grid grid-cols-2 gap-2">
-                {filteredStations.map((station) => {
-                  const isSel = selectedLocation === station.locationName;
-                  const hasReported = station.slots.some((s: any) => !s.isAvailable);
-                  return (
-                    <button
-                      key={station.locationName}
-                      type="button"
-                      aria-pressed={isSel}
-                      aria-label={`${station.locationName}, ${hasReported ? 'bin pending pick up' : 'all bins available'}`}
-                      onClick={() => {
-                        handleSelectStation(station);
-                        setActivePopoverStation(station.locationName);
-                      }}
-                      className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[11.5px] font-bold leading-snug transition-colors ${
-                        isSel
-                          ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-xs'
-                          : 'border-gray-200 bg-gray-50 text-[var(--text-strong)]/80 hover:border-[var(--accent)]/30 hover:bg-[var(--accent)]/5'
-                      }`}
-                    >
-                      <span className="line-clamp-2 min-w-0 flex-1">{station.locationName}</span>
-                      {hasReported ? (
-                        <span className={`h-2 w-2 shrink-0 rounded-full ${isSel ? 'bg-amber-200 animate-pulse' : 'bg-[#FF5722] animate-pulse'}`} aria-hidden="true" />
-                      ) : (
-                        <span className={`h-2 w-2 shrink-0 rounded-full ${isSel ? 'bg-emerald-200' : 'bg-[#10B981]'}`} aria-hidden="true" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
             </div>
 
-            {activeStation && (() => {
-              const visibleSlots = activeStation.slots.filter((s: any) => s.statusState !== 'NO_BIN');
-              return (
-                <div className="mt-4 pt-4 border-t border-gray-100 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold text-[var(--text-strong)] flex items-center gap-1.5">
-                      <Tag size={14} className="text-[var(--accent)]" />
-                      <span>Select Waste Category at {activeStation.locationName}:</span>
-                    </p>
-                    <span className="text-[10px] font-bold text-[var(--accent)] bg-[var(--accent)]/10 px-2 py-0.5 rounded-full">
-                      {visibleSlots.length} Bin Stream{visibleSlots.length !== 1 ? 's' : ''} Configured
-                    </span>
-                  </div>
-
-                  {visibleSlots.length === 0 ? (
-                    <div className="p-4 bg-gray-50 border border-gray-200 text-gray-500 rounded-2xl text-center text-xs font-semibold">
-                      No active waste stream bins installed at this location.
-                    </div>
-                  ) : (
-                    <div className={`grid grid-cols-1 ${visibleSlots.length === 1 ? 'sm:grid-cols-1 max-w-sm' : visibleSlots.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}>
-                      {visibleSlots.map((slot: any) => {
-                        const slotType = (slot as { type: BinCategory }).type;
-                        const meta = CAT_META[slotType];
-                        const isSelectedCategory = wasteCategory === slot.type;
-                        const Icon = meta.Icon;
-
-                        return (
-                          <button
-                            key={slot.type}
-                            type="button"
-                            disabled={!slot.isAvailable}
-                            onClick={() => slot.isAvailable && handleSelectWasteCategory(slot.type, slot.bin?.id)}
-                            className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between select-none relative overflow-hidden ${
-                              isSelectedCategory && slot.isAvailable
-                                ? 'bg-[var(--accent)]/15 border-[var(--accent)] text-[var(--text-strong)] font-bold ring-2 ring-[var(--accent)]/40 shadow-xs cursor-pointer'
-                                : slot.isAvailable
-                                ? 'bg-white border-gray-200 text-[var(--text-strong)]/70 hover:bg-gray-50 hover:border-[var(--accent)]/40 cursor-pointer'
-                                : 'bg-gray-100/90 border-gray-200 text-gray-400 opacity-60 cursor-not-allowed'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between mb-2">
-                              <div className={`p-2 rounded-xl text-white ${!slot.isAvailable ? 'bg-gray-400' : meta.bg}`}>
-                                <Icon size={18} />
-                              </div>
-
-                              {slot.statusState === 'UNAVAILABLE' || slot.statusState === 'LIMIT_REACHED' ? (
-                                <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase flex items-center gap-1 bg-rose-100 text-rose-800 border border-rose-200">
-                                  <XCircle size={9} /> Unavailable Bin
-                                </span>
-                              ) : slot.statusState === 'DISPATCHED' ? (
-                                <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase flex items-center gap-1 bg-[#FF5722]/15 text-[#FF5722] border border-[#FF5722]/30">
-                                  <AlertTriangle size={9} /> Pending Pick Up
-                                </span>
-                              ) : slot.statusState === 'REPORTED_FULL' ? (
-                                <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase flex items-center gap-1 bg-amber-100 text-amber-800 border border-amber-200">
-                                  <AlertTriangle size={9} /> Reported Full
-                                </span>
-                              ) : isSelectedCategory ? (
-                                <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-[var(--accent)] text-white">
-                                  Selected
-                                </span>
-                              ) : (
-                                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30">
-                                  Available
-                                </span>
-                              )}
-                            </div>
-
-                            <div>
-                              <p className={`text-xs font-bold ${isSelectedCategory && slot.isAvailable ? 'text-[var(--accent)]' : 'text-[var(--text-strong)]'}`}>
-                                {meta.label}
-                              </p>
-                              <p className="text-[10px] text-[var(--text-strong)]/60 font-medium mt-0.5 leading-snug">
-                                {meta.desc}
-                              </p>
-                            </div>
-
-                            <div className="mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between text-[10px]">
-                              <span className="font-semibold text-gray-500">Status:</span>
-                              {slot.statusState === 'UNAVAILABLE' || slot.statusState === 'LIMIT_REACHED' ? (
-                                <span className="font-extrabold text-rose-600 flex items-center gap-1">
-                                  <XCircle size={10} /> Unavailable Bin
-                                </span>
-                              ) : slot.statusState === 'DISPATCHED' ? (
-                                <span className="font-extrabold text-[#FF5722] flex items-center gap-1">
-                                  <Clock size={10} /> Pending Pick Up
-                                </span>
-                              ) : slot.statusState === 'REPORTED_FULL' ? (
-                                <span className="font-extrabold text-amber-600 flex items-center gap-1">
-                                  <AlertTriangle size={10} /> Reported Full
-                                </span>
-                              ) : (
-                                <span className="font-bold text-[var(--accent)] flex items-center gap-1">
-                                  <Check size={10} /> Available
-                                </span>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
           </>
         )}
 

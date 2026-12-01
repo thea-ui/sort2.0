@@ -178,11 +178,24 @@ export const MRFCampusNewsTab: React.FC = () => {
 
       {/* Create/Edit Modal */}
       {showModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeModal();
+          }}
+        >
           <div className="bg-white rounded-3xl p-8 w-full max-w-lg shadow-2xl space-y-5 animate-fade-in">
             <div className="flex justify-between items-center">
               <h3 className="text-xl font-black text-[var(--text-strong)]">{editingArticle ? 'Edit Article' : 'New Article'}</h3>
-              <button onClick={closeModal} className="p-2 rounded-xl hover:bg-gray-100 text-gray-400 hover:text-gray-600"><X size={18} /></button>
+              <button
+                type="button"
+                onClick={closeModal}
+                aria-label="Close article editor"
+                title="Close"
+                className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--text-strong)]/10 bg-[var(--text-strong)]/5 text-[var(--text-strong)]/80 shadow-sm transition-colors hover:border-[var(--danger)]/25 hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]"
+              >
+                <X size={18} strokeWidth={2.5} />
+              </button>
             </div>
 
             <div className="space-y-4">
@@ -222,7 +235,12 @@ export const MRFCampusNewsTab: React.FC = () => {
 
       {/* Delete Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowDeleteModal(null);
+          }}
+        >
           <div className="bg-white rounded-3xl p-8 w-full max-w-sm shadow-2xl space-y-5 animate-fade-in text-center">
             <div className="w-14 h-14 rounded-full bg-red-100 flex items-center justify-center mx-auto">
               <Trash2 size={24} className="text-red-500" />

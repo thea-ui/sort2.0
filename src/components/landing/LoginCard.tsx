@@ -50,19 +50,19 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onAuthenticated }) => {
   };
 
   return (
-    <div id="login-card" className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-lg">
+    <div id="login-card" className="scroll-mt-20 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-lg sm:scroll-mt-0">
       {/* Top accent bar */}
         <div className="h-[3px] w-full bg-gradient-to-r from-[var(--primary)] via-[var(--accent)] to-[var(--gold)]" />
 
-      <div className="p-7">
+      <div className="p-5 sm:p-7">
         {/* Header */}
-        <div className="mb-6 flex items-center gap-3">
+        <div className="mb-5 flex items-center gap-3 sm:mb-6">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent)]/10 ring-1 ring-[var(--accent)]/20">
             <Lock size={17} className="text-[var(--accent)]" strokeWidth={2} />
           </div>
           <div>
             <h2 className="text-base font-extrabold tracking-tight text-gray-900">SORT Login</h2>
-            <p className="text-[11px] text-gray-400">Students use LRN · Staff use Employee ID</p>
+            <p className="text-[10px] text-gray-400 sm:text-[11px]">Students use LRN · Staff use Employee ID</p>
           </div>
         </div>
 
@@ -86,7 +86,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onAuthenticated }) => {
               placeholder="Enter your LRN or Employee ID"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-sm text-gray-900 placeholder-gray-300 outline-none transition-all focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-3 text-base text-gray-900 placeholder-gray-300 outline-none transition-all focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-100 sm:rounded-lg sm:py-2.5 sm:text-sm"
             />
           </div>
 
@@ -101,7 +101,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onAuthenticated }) => {
                 placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-2.5 pr-10 text-sm text-gray-900 placeholder-gray-300 outline-none transition-all focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-100"
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-3 pr-10 text-base text-gray-900 placeholder-gray-300 outline-none transition-all focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-100 sm:rounded-lg sm:py-2.5 sm:text-sm"
               />
               <button
                 type="button"
@@ -116,7 +116,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onAuthenticated }) => {
           <button
             type="submit"
             disabled={loading}
-            className="group mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] py-3 text-sm font-bold text-[var(--on-accent)] shadow-md shadow-[var(--accent)]/25 transition-all hover:bg-[var(--accent-dark)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="group mt-1 flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] py-3.5 text-sm font-bold text-[var(--on-accent)] shadow-md shadow-[var(--accent)]/25 transition-all hover:bg-[var(--accent-dark)] disabled:cursor-not-allowed disabled:opacity-60 sm:py-3"
           >
             {loading ? (
               <>

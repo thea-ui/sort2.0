@@ -17,7 +17,11 @@ import {
 } from 'lucide-react';
 import { Report, User as UserType } from '../../../types';
 import { cleanReportTitle, cleanLocationName } from '../../../utils/reportUtils';
-import { hasFacultyReporter } from '../../../utils/reportQueueUtils';
+import {
+  getUrgencyLabel,
+  getUrgencyStyle,
+  hasFacultyReporter,
+} from '../../../utils/reportQueueUtils';
 import { PhotoLightbox } from '../../../components/common/PhotoLightbox';
 import { ModalPortal } from '../../../components/common/ModalPortal';
 import { ReportLocationMiniMap } from '../../../components/map/ReportLocationMiniMap';
@@ -81,6 +85,9 @@ export const AdminReportDetailModal: React.FC<AdminReportDetailModalProps> = ({
     <div
       data-testid="modal-overlay"
       className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-fade-in"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       <div
         data-testid="modal-panel"
@@ -89,15 +96,17 @@ export const AdminReportDetailModal: React.FC<AdminReportDetailModalProps> = ({
 
         {/* Close Button */}
         <button
+          type="button"
           onClick={onClose}
           aria-label="Close report details"
-          className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100 transition-colors cursor-pointer z-20"
+          title="Close"
+          className="absolute top-4 right-4 z-20 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-[var(--text-strong)]/10 bg-[var(--text-strong)]/5 text-[var(--text-strong)]/80 shadow-sm transition-colors hover:border-[var(--danger)]/25 hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]"
         >
-          <X size={18} />
+          <X size={18} strokeWidth={2.5} />
         </button>
 
         {/* Modal Header */}
-        <div className="flex items-start gap-3 border-b border-gray-100 pb-3 pr-8">
+        <div className="flex items-start gap-3 border-b border-gray-100 pb-3 pr-12">
           <div className="h-11 w-11 rounded-2xl bg-[color-mix(in_srgb,var(--accent)_15%,white)] text-[var(--accent)] flex items-center justify-center font-bold shrink-0">
             <Eye size={22} />
           </div>
@@ -153,6 +162,43 @@ export const AdminReportDetailModal: React.FC<AdminReportDetailModalProps> = ({
           <div className="h-10 w-10 rounded-xl bg-[var(--accent)] text-white flex items-center justify-center shrink-0 shadow-xs">
             <MapPin size={22} />
           </div>
+        </div>
+
+        {/* Urgency Priority Highlight */}
+        <div
+          data-testid="admin-report-urgency"
+          data-urgency={report.urgency || 'MEDIUM'}
+          className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 shadow-xs ${getUrgencyStyle(report.urgency)}`}
+        >
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/75 shadow-xs">
+              {(report.urgency || 'MEDIUM').toUpperCase() === 'HIGH' ? (
+                <AlertTriangle size={19} />
+              ) : (report.urgency || 'MEDIUM').toUpperCase() === 'LOW' ? (
+                <CheckCircle2 size={19} />
+              ) : (
+                <Clock size={19} />
+              )}
+            </div>
+            <div>
+              <span className="block text-[10px] font-black uppercase tracking-wider opacity-70">
+                Urgency Level
+              </span>
+              <span className="flex items-center gap-1.5 text-sm font-heading font-black">
+                {getUrgencyLabel(report.urgency)} Priority
+                {(report.urgency || 'MEDIUM').toUpperCase() === 'HIGH' && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-rose-600 animate-pulse" />
+                )}
+              </span>
+            </div>
+          </div>
+          <span className="shrink-0 rounded-full border border-white/70 bg-white/75 px-3 py-1 text-[10px] font-black uppercase tracking-wide">
+            {(report.urgency || 'MEDIUM').toUpperCase() === 'HIGH'
+              ? 'Verify first'
+              : (report.urgency || 'MEDIUM').toUpperCase() === 'LOW'
+                ? 'Routine'
+                : 'Standard'}
+          </span>
         </div>
 
         {/* Reporter Details Card */}

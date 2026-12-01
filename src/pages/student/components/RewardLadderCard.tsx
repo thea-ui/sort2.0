@@ -61,25 +61,39 @@ export const RewardLadderCard: React.FC = () => {
   const overallPct = Math.min(100, Math.round((yearGrams / topTier) * 100));
 
   return (
-    <div className="space-y-4 rounded-2xl border border-[var(--primary)]/10 bg-white p-4 sm:p-5">
-      <div className="flex items-center justify-between">
-        <h3 className="text-xs font-bold text-[var(--text-strong)]/50 uppercase tracking-widest flex items-center gap-2">
-          <Gift size={14} className="text-[var(--gold)]" />
-          <span>Milestone Prizes</span>
-        </h3>
-        <span className="text-[10px] font-black text-[var(--text-strong)]/60 bg-gray-50 border border-gray-200 px-2.5 py-1 rounded-full">
+    <div className="space-y-3.5 rounded-2xl border border-[var(--primary)]/10 bg-white p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--gold)]/10 text-[var(--gold)]">
+            <Gift size={17} />
+          </span>
+          <div className="min-w-0">
+            <h3 className="text-sm font-extrabold leading-tight text-[var(--text-strong)]">
+              Milestone prizes
+            </h3>
+            <p className="mt-0.5 text-[11px] font-medium text-[var(--text-strong)]/50">
+              Earn rewards by weight
+            </p>
+          </div>
+        </div>
+        <span className="shrink-0 rounded-full border border-[var(--primary)]/10 bg-[var(--background)]/60 px-2.5 py-1 text-[10px] font-black tabular-nums text-[var(--text-strong)]/60">
           {(yearGrams / 1000).toFixed(2)} kg collected
         </span>
       </div>
 
-      <div className="space-y-1">
-        <div className="w-full bg-[var(--primary)]/10 h-2 rounded-full overflow-hidden">
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-[10px] font-semibold text-[var(--text-strong)]/50">
+          <span>Yearly progress</span>
+          <span className="tabular-nums">
+            {overallPct}% · {(yearGrams / 1000).toFixed(2)} / {(topTier / 1000).toFixed(0)} kg
+          </span>
+        </div>
+        <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--primary)]/10">
           <div
             className="h-full rounded-full bg-[var(--gold)] transition-all duration-500"
             style={{ width: `${overallPct}%` }}
           />
         </div>
-        <p className="text-[10px] font-semibold text-[var(--text-strong)]/40 text-right">{overallPct}% to the top tier</p>
       </div>
 
       {message && (
@@ -99,15 +113,17 @@ export const RewardLadderCard: React.FC = () => {
           return (
             <div
               key={reward.id}
-              className={`rounded-xl border p-3.5 space-y-2 ${
-                unlocked ? 'border-[var(--gold)]/30 bg-[var(--gold)]/5' : 'border-gray-100 bg-gray-50'
+              className={`space-y-2.5 rounded-xl border p-3.5 ${
+                unlocked
+                  ? 'border-[var(--gold)]/30 bg-[var(--gold)]/5'
+                  : 'border-[var(--primary)]/8 bg-[var(--background)]/40'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="flex items-start gap-2.5 min-w-0">
+                <div className="flex min-w-0 items-start gap-2.5">
                   <div
-                    className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${
-                      unlocked ? 'bg-[var(--gold)]/15 text-[var(--gold)]' : 'bg-gray-200 text-gray-400'
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                      unlocked ? 'bg-[var(--gold)]/15 text-[var(--gold)]' : 'bg-[var(--primary)]/5 text-[var(--text-strong)]/30'
                     }`}
                   >
                     {unlocked ? <Gift size={15} /> : <Lock size={14} />}
@@ -116,8 +132,8 @@ export const RewardLadderCard: React.FC = () => {
                     <p className={`text-xs font-extrabold ${unlocked ? 'text-[var(--text-strong)]' : 'text-[var(--text-strong)]/60'}`}>
                       {reward.title}
                     </p>
-                    <p className="text-[10px] text-[var(--text-strong)]/50 font-semibold leading-snug">{reward.description}</p>
-                    <p className="text-[10px] font-bold text-[var(--text-strong)]/40 mt-0.5 flex items-center gap-1">
+                    <p className="text-[10px] font-semibold leading-snug text-[var(--text-strong)]/50">{reward.description}</p>
+                    <p className="mt-0.5 flex items-center gap-1 text-[10px] font-bold text-[var(--text-strong)]/40">
                       {reward.rewardType === 'PHYSICAL' ? <Package size={10} /> : <Coins size={10} />}
                       {(reward.requiredGrams / 1000).toFixed(0)} kg tier
                       {reward.rewardType === 'POINTS' && reward.pointsValue > 0
@@ -128,22 +144,22 @@ export const RewardLadderCard: React.FC = () => {
                 </div>
 
                 {claimState && (
-                  <span className={`text-[9px] font-black uppercase px-2 py-1 rounded-full border shrink-0 ${claimState.className}`}>
+                  <span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-black uppercase ${claimState.className}`}>
                     {claimState.label}
                   </span>
                 )}
               </div>
 
               <div className="space-y-1">
-                <div className="w-full bg-[var(--primary)]/10 h-1.5 rounded-full overflow-hidden">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--primary)]/10">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
-                      unlocked ? 'bg-[var(--gold)]' : 'bg-[var(--primary)]/15'
+                      unlocked ? 'bg-[var(--gold)]' : 'bg-[var(--primary)]/20'
                     }`}
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-between text-[10px] font-semibold text-[var(--text-strong)]/50">
+                <div className="flex items-center justify-between text-[10px] font-semibold tabular-nums text-[var(--text-strong)]/50">
                   <span>{pct}%</span>
                   {!unlocked && <span>{(remaining / 1000).toFixed(2)} kg to go</span>}
                 </div>

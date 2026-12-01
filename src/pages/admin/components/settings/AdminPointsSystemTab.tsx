@@ -138,12 +138,17 @@ export const AdminPointsSystemTab: React.FC = () => {
 
       {/* Edit Points Modal */}
       {editingRule && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setEditingRule(null);
+          }}
+        >
           <div className="bg-white rounded-3xl p-8 w-full max-w-md shadow-2xl border border-white space-y-5 animate-fade-in">
             <div className="flex justify-between items-center border-b border-gray-100 pb-4">
               <h3 className="text-2xl font-black text-[var(--text-strong)]">Edit Points for {editingRule.title}</h3>
-              <button type="button" onClick={() => setEditingRule(null)} className="text-[var(--text-strong)]/40 hover:text-[var(--text-strong)]">
-                <X size={20} />
+              <button type="button" onClick={() => setEditingRule(null)} className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--text-strong)]/10 bg-[var(--text-strong)]/5 text-[var(--text-strong)]/80 shadow-sm transition-colors hover:border-[var(--danger)]/25 hover:bg-[var(--danger)]/10 hover:text-[var(--danger)]" title="Close">
+                <X size={18} strokeWidth={2.5} />
               </button>
             </div>
 

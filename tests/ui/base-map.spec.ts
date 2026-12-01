@@ -332,6 +332,11 @@ test.describe('Bin Map base layer — ATLAS first', () => {
     await page.getByRole('button', { name: /Pin Scattered Waste/i }).first().click();
     await page.getByTestId('campus-map-content').click({ position: { x: 15, y: 15 } });
     await expect(page.getByTestId('scattered-pin')).toBeVisible();
+
+    // Scattered trash still needs a waste category, but never a bin-material list.
+    await page.getByRole('button', { name: 'Demo Photo' }).click();
+    await expect(page.getByText(/No bin material breakdown is needed/i)).toBeVisible();
+    await expect(page.getByText('What materials are inside this bin?')).toHaveCount(0);
   });
 
   test('teacher report map renders the ATLAS base and click-to-pin still works', async ({ page }) => {

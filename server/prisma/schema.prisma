@@ -107,6 +107,9 @@ enum NotificationType {
   ACCOUNT_WARNING
   REWARD_UNLOCKED
   REWARD_RELEASED
+  MARKET_APPROVAL_REQUIRED
+  MARKET_READY_FOR_SALE
+  MARKET_SOLD
 }
 
 model SchoolYear {
@@ -628,6 +631,7 @@ model RecycleSaleTransaction {
   marketPriceKg Float    @map("market_price_kg")
   totalRevenue  Float    @map("total_revenue")
   buyerName     String   @map("buyer_name")
+  receiptPhotoPath String? @map("receipt_photo_path")
   schoolYearId  String?  @map("school_year_id")
   schoolYear    SchoolYear? @relation(fields: [schoolYearId], references: [id], onDelete: SetNull)
   soldAt        DateTime @default(now()) @map("sold_at")

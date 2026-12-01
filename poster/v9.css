@@ -1,0 +1,39 @@
+﻿/* screen labels */
+.v3-shot {
+  position: relative;
+}
+.v3-shot figcaption {
+  display: flex;
+  position: absolute;
+  top: 0.18in;
+  left: 0.18in;
+  z-index: 3;
+  height: auto;
+  padding: 0.07in 0.13in;
+  border: 0.008in solid rgba(0, 39, 29, 0.12);
+  border-radius: 0.05in;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 0.03in 0.1in rgba(0, 39, 29, 0.12);
+  font-size: 10pt;
+  color: var(--ink);
+  pointer-events: none;
+}
+.v3-shot figcaption b {
+  font-size: 10pt;
+  white-space: nowrap;
+  color: var(--forest);
+}
+.v3-shot figcaption span {
+  display: none;
+}
+
+/* keep feature strip inside the banner bottom */
+.module-strip {
+  bottom: 0.12in;
+}
+.phone {
+  top: 0.75in;
+}
+
+.v3-shot figcaption { font-size: 11.5pt; }
+.v3-shot figcaption b { font-size: 11.5pt; }

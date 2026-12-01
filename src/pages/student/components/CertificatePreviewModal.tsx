@@ -39,10 +39,11 @@ export const CertificatePreviewModal: React.FC<CertificatePreviewModalProps> = (
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-3 right-3 p-1.5 rounded-full bg-white/20 text-white hover:bg-white/30 transition-colors cursor-pointer"
+            className="absolute top-3 right-3 inline-flex size-9 cursor-pointer items-center justify-center rounded-full border border-white/30 bg-black/25 text-white shadow-sm transition-colors hover:bg-black/40"
             aria-label="Close certificate preview"
+            title="Close"
           >
-            <X size={16} />
+            <X size={18} strokeWidth={2.5} />
           </button>
         </div>
 

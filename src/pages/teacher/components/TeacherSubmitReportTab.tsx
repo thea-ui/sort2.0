@@ -9,6 +9,7 @@ import {
   getBinLocations,
   getAssetRoomLocations,
   groupStations,
+  type BinCategory,
 } from './teacherReportData';
 import {
   TeacherSubmitSuccessView,
@@ -20,10 +21,12 @@ import { atlasRoomToLocationString } from '../../../components/atlas/atlasRoomMe
 import { TeacherCategorySelector } from './TeacherCategorySelector';
 import { TeacherPhotoEvidence } from './TeacherPhotoEvidence';
 import { TeacherLocationSelector } from './TeacherLocationSelector';
+import { TeacherWasteCategorySelector } from './TeacherWasteCategorySelector';
 import { TeacherAssetItemGrid } from './TeacherAssetItemGrid';
 import { TeacherConditionUrgency } from './TeacherConditionUrgency';
 import { TeacherNotesSection } from './TeacherNotesSection';
 import { TeacherMaterialsSelector } from './TeacherMaterialsSelector';
+import { ReportStepLockedCard } from '../../../components/common/ReportStepLockedCard';
 
 interface TeacherSubmitReportTabProps {
   bins?: any[];
@@ -56,6 +59,8 @@ interface TeacherSubmitReportTabProps {
   lastSubmittedReport?: SubmittedReportDetails | null;
   urgency: 'LOW' | 'MEDIUM' | 'HIGH';
   setUrgency: (u: 'LOW' | 'MEDIUM' | 'HIGH') => void;
+  wasteCategory: BinCategory | null;
+  setWasteCategory: (category: BinCategory | null) => void;
   selectedMaterials: string[];
   setSelectedMaterials: (materials: string[]) => void;
   otherMaterialLabel: string;
@@ -81,7 +86,6 @@ export const TeacherSubmitReportTab: React.FC<TeacherSubmitReportTabProps> = ({
   reports = [],
   pillarCategory,
   setPillarCategory,
-  reportTitle,
   setReportTitle,
   notes,
   setNotes,
@@ -101,6 +105,8 @@ export const TeacherSubmitReportTab: React.FC<TeacherSubmitReportTabProps> = ({
   lastSubmittedReport = null,
   urgency,
   setUrgency,
+  wasteCategory,
+  setWasteCategory,
   selectedMaterials,
   setSelectedMaterials,
   otherMaterialLabel,
@@ -119,7 +125,6 @@ export const TeacherSubmitReportTab: React.FC<TeacherSubmitReportTabProps> = ({
   const stations = useMemo(() => groupStations(bins || [], reports || []), [bins, reports]);
   const [activePopoverStation, setActivePopoverStation] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategoryState] = useState<InfrastructurePillar | null>(null);
-  const [wasteCategory, setWasteCategory] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<string>('');
   const [selectedLocation, setSelectedLocation] = useState<string>(
     roomNumber && selectedBuilding ? `${selectedBuilding} – ${roomNumber}` : ''
@@ -158,14 +163,15 @@ export const TeacherSubmitReportTab: React.FC<TeacherSubmitReportTabProps> = ({
   const [selectedUrgencyState, setSelectedUrgencyState] = useState<'LOW' | 'MEDIUM' | 'HIGH'>(urgency || 'MEDIUM');
 
   const activeStation = useMemo(() => {
+    if (isCustomDebrisPin) return null;
     const selLower = selectedLocation.toLowerCase();
     return (
       stations.find(s => {
         const sLower = s.locationName.toLowerCase();
         return selLower === sLower || selLower.includes(sLower) || sLower.includes(selLower.split(' – ')[0]);
-      }) || stations[0]
+      }) || null
     );
-  }, [stations, selectedLocation]);
+  }, [stations, selectedLocation, isCustomDebrisPin]);
 
   const handleSelectCategory = (catKey: InfrastructurePillar) => {
     setSelectedCategoryState(catKey);
@@ -189,13 +195,21 @@ export const TeacherSubmitReportTab: React.FC<TeacherSubmitReportTabProps> = ({
     setReportTitle(itemLabel);
   };
 
-  const handleSelectWasteCategory = (catType: string, binId?: string | null) => {
+  const handleSelectWasteCategory = (catType: BinCategory, _binId?: string | null) => {
     setWasteCategory(catType);
     const catLabel = catType === 'BIODEGRADABLE' ? 'Biodegradable' : catType === 'NON_BIODEGRADABLE' ? 'Non-Biodegradable' : 'Recyclable';
-    setReportTitle(catLabel);
+    setReportTitle(isCustomDebrisPin ? 'Scattered Debris' : catLabel);
     setSelectedItem(catLabel);
     setSelectedMaterials([]);
     setOtherMaterialLabel('');
+  };
+
+  const handleScatteredPin = () => {
+    setWasteCategory(null);
+    setSelectedItem('');
+    setSelectedMaterials([]);
+    setOtherMaterialLabel('');
+    setReportTitle('Scattered Debris');
   };
 
   const handleConditionSelect = (condLabel: string) => {
@@ -223,7 +237,7 @@ export const TeacherSubmitReportTab: React.FC<TeacherSubmitReportTabProps> = ({
       setSelectedConditionState('Damaged');
       setSelectedUrgencyState('MEDIUM');
     }
-  }, [submitSuccess]);
+  }, [submitSuccess, setNotes, setCapturedImage, setGpsCoords, setSelectedMaterials, setOtherMaterialLabel, setWasteCategory]);
 
   const handleResetForm = () => {
     setSubmitSuccess?.(false);
@@ -343,13 +357,6 @@ export const TeacherSubmitReportTab: React.FC<TeacherSubmitReportTabProps> = ({
           </div>
 
           <div className="space-y-4 sm:space-y-5 xl:col-span-8">
-          <TeacherPhotoEvidence
-            capturedImage={capturedImage}
-            setCapturedImage={setCapturedImage}
-            isCapturing={isCapturing}
-            handleCapture={handleCapture}
-          />
-
           <TeacherLocationSelector
             isWasteCategory={isWasteCategory}
             selectedLocation={selectedLocation}
@@ -367,7 +374,6 @@ export const TeacherSubmitReportTab: React.FC<TeacherSubmitReportTabProps> = ({
             bins={bins}
             reports={reports}
             stations={stations}
-            activeStation={activeStation}
             selectedItem={selectedItem}
             handleItemSelect={handleItemSelect}
             blueprintUrl={blueprintUrl}
@@ -379,9 +385,43 @@ export const TeacherSubmitReportTab: React.FC<TeacherSubmitReportTabProps> = ({
             setActivePopoverStation={setActivePopoverStation}
             wasteCategory={wasteCategory}
             handleSelectWasteCategory={handleSelectWasteCategory}
+            onScatteredPin={handleScatteredPin}
           />
 
-          {isWasteCategory && wasteCategory === 'RECYCLABLE' && (
+          {selectedLocation ? (
+            <TeacherPhotoEvidence
+              stepNumber={2}
+              capturedImage={capturedImage}
+              setCapturedImage={setCapturedImage}
+              isCapturing={isCapturing}
+              handleCapture={handleCapture}
+            />
+          ) : (
+            <ReportStepLockedCard
+              step={2}
+              title="Photo Evidence"
+              hint="Select a bin location or pin scattered trash on the map first. The camera unlocks after a location is set."
+            />
+          )}
+
+          {isWasteCategory && (
+            capturedImage ? (
+              <TeacherWasteCategorySelector
+                isCustomDebrisPin={isCustomDebrisPin}
+                activeStation={activeStation}
+                wasteCategory={wasteCategory}
+                onSelectWasteCategory={handleSelectWasteCategory}
+              />
+            ) : (
+              <ReportStepLockedCard
+                step={3}
+                title="Waste Category"
+                hint="Snap or upload photo evidence first. The waste stream choices unlock after the photo step."
+              />
+            )
+          )}
+
+          {isWasteCategory && capturedImage && wasteCategory === 'RECYCLABLE' && !isCustomDebrisPin && (
             <TeacherMaterialsSelector
               selectedMaterials={selectedMaterials}
               setSelectedMaterials={setSelectedMaterials}
@@ -434,6 +474,11 @@ export const TeacherSubmitReportTab: React.FC<TeacherSubmitReportTabProps> = ({
               <p className="text-center text-[11px] text-amber-700 font-bold flex items-center justify-center gap-1">
                 <AlertTriangle size={12} />
                 <span>Select a {isWasteCategory ? 'bin' : 'room'} location to enable submission.</span>
+              </p>
+            ) : !capturedImage ? (
+              <p className="text-center text-[11px] text-amber-700 font-bold flex items-center justify-center gap-1">
+                <AlertTriangle size={12} />
+                <span>Attach photo evidence to enable submission.</span>
               </p>
             ) : isWasteCategory && !wasteCategory ? (
               <p className="text-center text-[11px] text-amber-700 font-bold flex items-center justify-center gap-1">

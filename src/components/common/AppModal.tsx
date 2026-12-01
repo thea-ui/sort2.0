@@ -61,7 +61,7 @@ export const AppModal: React.FC<AppModalProps> = ({
       className={`${SIZE_CLASSES[size]} max-h-[90vh] overflow-y-auto overflow-x-hidden p-4 sm:p-5 md:p-6 border-0 ring-0 shadow-2xl bg-card rounded-3xl gap-0!`}
     >
       <div className="pb-4">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 pr-12">
           {icon && (
             <div
               className="p-2.5 rounded-xl shrink-0 flex items-center justify-center leading-none [&>svg]:w-5 [&>svg]:h-5"

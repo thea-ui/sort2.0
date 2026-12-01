@@ -4,7 +4,7 @@ import { SortLogo } from '../common/SortLogo';
 export const LandingFooter: React.FC = () => {
   return (
     <footer className="relative border-t border-gray-200 bg-gray-50">
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
         <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
           {/* Brand */}
           <div className="space-y-2.5">
@@ -15,7 +15,7 @@ export const LandingFooter: React.FC = () => {
           </div>
 
           {/* Links */}
-          <div className="grid grid-cols-2 gap-x-16 gap-y-4 sm:gap-x-24">
+          <div className="grid grid-cols-2 gap-x-10 gap-y-4 sm:gap-x-24">
             <div>
               <p className="mb-3 text-[9px] font-bold uppercase tracking-widest text-gray-400">Platform</p>
               <div className="space-y-2.5">
@@ -36,7 +36,7 @@ export const LandingFooter: React.FC = () => {
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-gray-200 pt-6 sm:flex-row">
+        <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-gray-200 pt-6 sm:mt-10 sm:flex-row">
           <p className="text-[10px] text-gray-400">
             © {new Date().getFullYear()} S.O.R.T Campus Platform. All rights reserved.
           </p>

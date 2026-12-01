@@ -38,6 +38,9 @@ export const ReportLocationGroupCard: React.FC<ReportLocationGroupCardProps> = (
   const canDispatch = pendingInGroup.length > 0;
   const assignedMrfName = group.reports.find((r) => r.assignedMrfName)?.assignedMrfName;
   const isFull = group.activeCount >= 3;
+  const urgentUnverifiedCount = unverifiedInGroup.filter(
+    (r) => (r.urgency || 'MEDIUM').toUpperCase() === 'HIGH',
+  ).length;
 
   const activeReports = group.reports.filter((r) => !isTerminalReport(r));
   const completedReports = group.reports.filter((r) => isTerminalReport(r));
@@ -65,6 +68,12 @@ export const ReportLocationGroupCard: React.FC<ReportLocationGroupCardProps> = (
               <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-strong)]/50">
                 {group.activeCount}/{group.reports.length} Reports — {isFull ? 'FULL' : 'AVAILABLE'}
               </p>
+              {urgentUnverifiedCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-rose-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-rose-600 animate-pulse" />
+                  {urgentUnverifiedCount} urgent
+                </span>
+              )}
             </div>
           </div>
         </div>

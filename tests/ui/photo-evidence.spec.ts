@@ -18,7 +18,11 @@ test('student: fullscreen camera capture opens fullscreen photo viewer @mobile',
 
   await page.goto('/');
   await page.locator('nav').getByRole('button', { name: 'Report', exact: true }).first().click();
-  await expect(page.getByText('1. Photo Evidence')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('1. Pin Location')).toBeVisible({ timeout: 15_000 });
+
+  // Photo evidence unlocks only after a location is pinned.
+  await page.locator('button[title*="Streams"]').first().click();
+  await expect(page.getByText('2. Photo Evidence')).toBeVisible();
 
   await page.getByRole('button', { name: 'Live Camera' }).click();
   await expect(page.getByRole('dialog', { name: 'Capture Photo Evidence' })).toBeVisible();

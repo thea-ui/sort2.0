@@ -2,7 +2,11 @@ import React from 'react';
 import { CheckCircle2, Eye } from 'lucide-react';
 import { Report } from '../../../../types';
 import { cleanReportTitle } from '../../../../utils/reportUtils';
-import { isAssetReport } from '../../../../utils/reportQueueUtils';
+import {
+  getUrgencyLabel,
+  getUrgencyStyle,
+  isAssetReport,
+} from '../../../../utils/reportQueueUtils';
 import { ReportStatusBadge } from '../../../../components/common/ReportStatusBadge';
 
 interface ReportQueueRowProps {
@@ -27,12 +31,16 @@ export const ReportQueueRow: React.FC<ReportQueueRowProps> = ({
     : 'bg-rose-50 text-rose-700 border-rose-200';
 
   const isActive = variant === 'active';
+  const isHighUrgency = (report.urgency || 'MEDIUM').toUpperCase() === 'HIGH';
 
   return (
     <div
+      data-urgency={report.urgency || 'MEDIUM'}
       className={`rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
         isActive
-          ? 'bg-white border border-[var(--primary)]/10 shadow-xs hover:border-[var(--accent)]/40 transition-colors'
+          ? `bg-white border shadow-xs hover:border-[var(--accent)]/40 transition-colors ${
+              isHighUrgency ? 'border-rose-200 ring-1 ring-rose-100' : 'border-[var(--primary)]/10'
+            }`
           : 'bg-[color-mix(in_srgb,var(--primary)_5%,white)] border border-[var(--primary)]/5'
       }`}
     >
@@ -48,6 +56,13 @@ export const ReportQueueRow: React.FC<ReportQueueRowProps> = ({
           className={`text-[9px] font-black uppercase px-2.5 py-0.5 rounded-full border ${badgeBg} shrink-0`}
         >
           {badgeType}
+        </span>
+        <span
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wide ${getUrgencyStyle(report.urgency)}`}
+          title={`${getUrgencyLabel(report.urgency)} urgency`}
+        >
+          {isHighUrgency && <span className="h-1.5 w-1.5 rounded-full bg-rose-600 animate-pulse" />}
+          {getUrgencyLabel(report.urgency)}
         </span>
         <div className="min-w-0">
           <p

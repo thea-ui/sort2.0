@@ -41,7 +41,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
       label: 'Top Reporter',
       trend: topReporter ? `${(topReporter.points || 0).toLocaleString()} pts` : 'No reporters yet',
       accent: 'violet',
-      valueClass: 'text-lg',
+      valueClass: 'text-base sm:text-lg',
     },
     {
       icon: CheckCircle2,
@@ -75,20 +75,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
         }}
       />
 
-      <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28">
+      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-28">
         {/* Badge */}
-        <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/15 px-4 py-1.5 shadow-2xs">
-          <span className="h-2 w-2 rounded-full bg-[var(--accent)] animate-pulse" />
-          <span className="text-[11px] font-extrabold uppercase tracking-widest text-[var(--accent)]">
+        <div className="mb-6 inline-flex max-w-full items-center gap-2 rounded-full border border-[var(--accent)]/40 bg-[var(--accent)]/15 px-3 py-1.5 shadow-2xs sm:mb-8 sm:px-4">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)] animate-pulse" />
+          <span className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--accent)] sm:text-[11px] sm:tracking-widest">
             Live Campus Monitoring System
           </span>
         </div>
 
         {/* 60/40 Split: Hero Content + Login Card */}
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-5 lg:gap-12">
+        <div className="grid grid-cols-1 gap-8 sm:gap-10 lg:grid-cols-5 lg:gap-12">
           {/* Left 60%: Headline + CTAs */}
           <div className="lg:col-span-3">
-            <h1 className="font-heading text-[48px] sm:text-[60px] lg:text-[72px] font-extrabold leading-[1.1] tracking-tight text-[var(--text-strong)]">
+            <h1 className="font-heading text-[36px] font-extrabold leading-[1.08] tracking-tight text-[var(--text-strong)] sm:text-[60px] sm:leading-[1.1] lg:text-[72px]">
               Smarter Waste Recovery
               <br />
               <span className="bg-gradient-to-r from-[var(--accent)] to-[var(--gold)] bg-clip-text text-transparent">
@@ -96,22 +96,22 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
               </span>
             </h1>
 
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-[var(--text-strong)]/80">
+            <p className="mt-5 max-w-xl text-[15px] leading-relaxed text-[var(--text-strong)]/80 sm:mt-6 sm:text-base">
               S.O.R.T. automates waste tracking, gamifies eco-behavior, and connects students,
               teachers, and MRF teams in one unified operational platform.
             </p>
 
-            <div className="mt-10 flex flex-wrap items-center gap-4">
+            <div className="mt-8 flex flex-col items-stretch gap-3 sm:mt-10 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
               <a
                 href="#login-card"
-                className="group flex items-center gap-2 rounded-full bg-[var(--accent)] px-7 py-3.5 text-sm font-bold text-[var(--on-accent)] shadow-md shadow-[var(--accent)]/25 transition-all hover:bg-[var(--accent-dark)] cursor-pointer"
+                className="group flex w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-7 py-3.5 text-sm font-bold text-[var(--on-accent)] shadow-md shadow-[var(--accent)]/25 transition-all hover:bg-[var(--accent-dark)] cursor-pointer sm:w-auto"
               >
                 Access Dashboard
                 <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
               </a>
               <a
                 href="#how-it-works"
-                className="flex items-center gap-2 rounded-full border border-[var(--primary)]/20 bg-white px-7 py-3.5 text-sm font-semibold text-[var(--text-strong)] shadow-xs transition-all hover:border-[var(--accent)] hover:bg-[var(--background)]"
+                className="flex w-full items-center justify-center gap-2 rounded-full border border-[var(--primary)]/20 bg-white px-7 py-3.5 text-sm font-semibold text-[var(--text-strong)] shadow-xs transition-all hover:border-[var(--accent)] hover:bg-[var(--background)] sm:w-auto"
               >
                 <Leaf size={14} className="text-[var(--accent)]" />
                 How It Works
@@ -126,25 +126,25 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onNavigate }) => {
         </div>
 
         {/* Telemetry Bento Ribbon */}
-        <div className="mt-16 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="mt-10 grid grid-cols-2 gap-3 sm:mt-16 sm:gap-4 lg:grid-cols-4">
           {TELEMETRY.map((m) => {
             const Icon = m.icon;
             const c = accentStyles[m.accent];
             return (
               <div
                 key={m.label}
-                className="group relative overflow-hidden rounded-2xl border border-white/80 bg-white/70 p-6 shadow-sm backdrop-blur-md transition-all hover:shadow-md"
+                className="group relative overflow-hidden rounded-2xl border border-white/80 bg-white/70 p-4 shadow-sm backdrop-blur-md transition-all hover:shadow-md sm:p-6"
               >
-                <div className="flex items-start justify-between">
-                  <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${c.iconBg}`}>
+                <div className="flex items-start justify-between gap-1.5">
+                  <div className={`flex h-9 w-9 items-center justify-center rounded-xl sm:h-10 sm:w-10 ${c.iconBg}`}>
                     <Icon size={18} className={c.iconText} strokeWidth={2} />
                   </div>
-                  <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider ${c.badgeBg} ${c.badgeText}`}>
+                  <span className={`rounded-full px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider sm:px-2.5 sm:py-1 sm:text-[9px] ${c.badgeBg} ${c.badgeText}`}>
                     {m.trend}
                   </span>
                 </div>
-                <p className={`mt-5 font-black tabular-nums text-gray-900 truncate ${m.valueClass ?? 'text-2xl'}`}>{m.value}</p>
-                <p className="mt-1 text-[12px] font-semibold text-gray-700">{m.label}</p>
+                <p className={`mt-4 truncate font-black tabular-nums text-gray-900 sm:mt-5 ${m.valueClass ?? 'text-xl sm:text-2xl'}`}>{m.value}</p>
+                <p className="mt-0.5 text-[11px] font-semibold text-gray-700 sm:mt-1 sm:text-[12px]">{m.label}</p>
               </div>
             );
           })}

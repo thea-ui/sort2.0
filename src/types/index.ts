@@ -385,7 +385,10 @@ export type NotificationType =
   | 'CAMPUS_NEWS'
   | 'ACCOUNT_WARNING'
   | 'REWARD_UNLOCKED'
-  | 'REWARD_RELEASED';
+  | 'REWARD_RELEASED'
+  | 'MARKET_APPROVAL_REQUIRED'
+  | 'MARKET_READY_FOR_SALE'
+  | 'MARKET_SOLD';
 
 /** Server-persisted alert addressed to the signed-in user. */
 export interface ServerNotification {

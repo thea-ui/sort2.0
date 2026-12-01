@@ -1,0 +1,20 @@
+﻿/* flat highlighted section titles */
+.v3-card {
+  padding-top: 0;
+}
+.v3-card .card-head {
+  margin: 0 -0.33in 0.12in;
+  padding: 0.14in 0.33in 0.12in;
+  background: var(--forest);
+  border-bottom: 0.02in solid var(--accent);
+}
+.v3-card .sec-title {
+  color: #fff;
+  font-size: 30pt;
+}
+.v3-conclusion .sec-title {
+  font-size: 28pt;
+}
+.v3-card .body {
+  margin-top: 0.06in;
+}

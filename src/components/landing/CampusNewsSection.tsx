@@ -34,7 +34,7 @@ export const CampusNewsSection: React.FC = () => {
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
       {/* Header */}
-      <div className="flex items-center gap-2.5 border-b border-gray-100 bg-gray-50 px-5 py-4">
+      <div className="flex items-center gap-2.5 border-b border-gray-100 bg-gray-50 px-4 py-3.5 sm:px-5 sm:py-4">
         <Newspaper size={14} className="text-[var(--accent)]" strokeWidth={2} />
         <h3 className="text-xs font-bold text-gray-800">Campus News & Updates</h3>
       </div>
@@ -42,7 +42,7 @@ export const CampusNewsSection: React.FC = () => {
       {/* Articles */}
       <div className="flex-1 divide-y divide-gray-50">
         {news.map(item => (
-          <div key={item.id} className="flex items-start gap-3 px-5 py-4 transition-colors hover:bg-gray-50">
+          <div key={item.id} className="flex items-start gap-3 px-4 py-3.5 transition-colors hover:bg-gray-50 sm:px-5 sm:py-4">
             <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white ${item.iconColor || FALLBACK_ICON_COLOR}`}>
               <Newspaper size={15} strokeWidth={2} />
             </div>

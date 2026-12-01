@@ -5,25 +5,22 @@ import {
   Info,
   Compass,
   MapPin,
-  Tag,
   Target,
   X,
   Search,
   Trash2,
-  Check,
-  XCircle,
-  Clock,
   Map as MapIcon,
 } from 'lucide-react';
 import { User, Bin, SystemSettings, WasteCategory, Report } from '../../../types';
-import { REPORT_MATERIALS } from '../../../utils/materials';
 import { CampusMapFrame } from '../../../components/map/CampusMapFrame';
 import { MapPinPopover } from '../../../components/map/MapPinPopover';
+import { ReportStepLockedCard } from '../../../components/common/ReportStepLockedCard';
 import { StudentSubmitSuccessView } from './StudentSubmitSuccessView';
 import { StudentSubmittedReportDetails } from '../StudentDashboard';
 import { StudentPhotoEvidence } from './StudentPhotoEvidence';
 import { StudentUrgencySelector } from './StudentUrgencySelector';
 import { StudentNotesSection } from './StudentNotesSection';
+import { StudentWasteCategorySelector } from './StudentWasteCategorySelector';
 import {
   BinCategory,
   CAT_META,
@@ -162,7 +159,7 @@ export const SubmitReportTab: React.FC<SubmitReportTabProps> = ({
       : selectedCat === 'GENERAL' ? 'NON_BIODEGRADABLE'
       : (selectedCat as BinCategory);
     const catLabel = CAT_META[canonical]?.label ?? 'Waste Report';
-    setReportTitle?.(catLabel);
+    setReportTitle?.(isScatteredDebris ? 'Scattered Debris' : catLabel);
     // Materials are re-picked per recyclable bin; other streams never carry them.
     setSelectedMaterials([]);
     setOtherMaterialLabel('');
@@ -237,7 +234,7 @@ export const SubmitReportTab: React.FC<SubmitReportTabProps> = ({
       <StudentPageHeader
         icon={Trash2}
         title="Report campus waste"
-        description="Snap photo → tap the map pin → submit. Points are awarded after MRF cleanup."
+        description="Pin the location → snap photo evidence → choose the category. Points are awarded after MRF cleanup."
         meta={
           <span className="hidden shrink-0 items-center gap-1 rounded-full border border-[var(--gold)]/25 bg-[var(--gold)]/10 px-3 py-1 text-[10px] font-bold text-[var(--gold-strong)] sm:inline-flex">
             1st 15 pts · 2nd 10 pts · 3rd 5 pts
@@ -273,24 +270,21 @@ export const SubmitReportTab: React.FC<SubmitReportTabProps> = ({
 
       <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 sm:gap-5 xl:grid-cols-12 xl:items-start">
         <div className="space-y-4 sm:space-y-5 xl:col-span-8">
-        <StudentPhotoEvidence
-          capturedImage={capturedImage}
-          setCapturedImage={setCapturedImage || (() => {})}
-          isCapturing={isCapturing}
-          handleCapture={handleCapture}
-          handleFileChange={handleFileChange}
-        />
-
         <div className="space-y-4 rounded-2xl border border-[var(--primary)]/10 bg-white p-4 sm:p-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="h-7 w-7 rounded-xl bg-[var(--accent)]/15 text-[var(--accent)] flex items-center justify-center">
-                <MapPin size={15} />
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <div className="h-7 w-7 rounded-xl bg-[var(--accent)]/15 text-[var(--accent)] flex items-center justify-center">
+                  <MapPin size={15} />
+                </div>
+                <h3 className="text-sm font-heading font-bold text-[var(--text-strong)]">
+                  1. Pin Location
+                  <span className="text-rose-500 ml-1">*</span>
+                </h3>
               </div>
-              <h3 className="text-sm font-heading font-bold text-[var(--text-strong)]">
-                2. Location & Waste Category
-                <span className="text-rose-500 ml-1">*</span>
-              </h3>
+              <p className="pl-9 text-[10px] font-medium text-[var(--text-strong)]/50">
+                Tap a bin station, or use Pin Scattered Waste to drop a custom trash pin.
+              </p>
             </div>
 
             <button
@@ -352,7 +346,12 @@ export const SubmitReportTab: React.FC<SubmitReportTabProps> = ({
                     setBinId(null);
                     setIsScatteredDebris(true);
                     setLocationName('Scattered Debris');
+                    setCategory?.('NON_BIODEGRADABLE');
+                    setReportTitle?.('Scattered Debris');
+                    setSelectedMaterials([]);
+                    setOtherMaterialLabel('');
                     setActivePopoverStation(null);
+                    setIsPinningMode(false);
                   },
                   className: isPinningMode ? 'cursor-crosshair' : 'cursor-default',
                 }}
@@ -518,226 +517,44 @@ export const SubmitReportTab: React.FC<SubmitReportTabProps> = ({
             )}
           </div>
 
-          <div className="space-y-1.5 pt-1">
-            <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Campus Locations</span>
-            <div className="grid grid-cols-2 gap-2">
-              {filteredStations.map((station) => {
-                const isSel = locationName === station.locationName;
-                const hasReported = station.slots.some(s => !s.isAvailable);
-                return (
-                  <button
-                    key={station.locationName}
-                    type="button"
-                    aria-pressed={isSel}
-                    aria-label={`${station.locationName}, ${hasReported ? 'bin pending pick up' : 'all bins available'}`}
-                    onClick={() => {
-                      handleSelectStation(station);
-                      setActivePopoverStation(station.locationName);
-                    }}
-                    className={`flex min-h-[44px] cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[11.5px] font-bold leading-snug transition-colors ${
-                      isSel
-                        ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-xs'
-                        : 'border-gray-200 bg-gray-50 text-[var(--text-strong)]/80 hover:border-[var(--accent)]/30 hover:bg-[var(--accent)]/5'
-                    }`}
-                  >
-                    <span className="line-clamp-2 min-w-0 flex-1">{station.locationName}</span>
-                    {hasReported ? (
-                      <span className={`h-2 w-2 shrink-0 rounded-full ${isSel ? 'bg-amber-200 animate-pulse' : 'bg-[#FF5722] animate-pulse'}`} aria-hidden="true" />
-                    ) : (
-                      <span className={`h-2 w-2 shrink-0 rounded-full ${isSel ? 'bg-emerald-200' : 'bg-[#10B981]'}`} aria-hidden="true" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {activeStation && (() => {
-            const visibleSlots = activeStation.slots.filter(s => s.statusState !== 'NO_BIN');
-            return (
-              <div className="mt-4 pt-4 border-t border-gray-100 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold text-[var(--text-strong)] flex items-center gap-1.5">
-                    <Tag size={14} className="text-[var(--accent)]" />
-                    <span>Select Waste Category at {activeStation.locationName}:</span>
-                  </p>
-                  <span className="text-[10px] font-bold text-[var(--accent)] bg-[var(--accent)]/10 px-2 py-0.5 rounded-full">
-                    {visibleSlots.length} Bin Stream{visibleSlots.length !== 1 ? 's' : ''} Configured
-                  </span>
-                </div>
-
-                {visibleSlots.length === 0 ? (
-                  <div className="p-4 bg-gray-50 border border-gray-200 text-gray-500 rounded-2xl text-center text-xs font-semibold">
-                    No active waste stream bins installed at this location.
-                  </div>
-                ) : (
-                  <div className={`grid grid-cols-1 ${visibleSlots.length === 1 ? 'sm:grid-cols-1 max-w-sm' : visibleSlots.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-3'} gap-3`}>
-                    {visibleSlots.map(slot => {
-                      const meta = CAT_META[slot.type];
-                      const isSelectedCategory = category === slot.type;
-                      const Icon = meta.Icon;
-
-                  return (
-                    <button
-                      key={slot.type}
-                      type="button"
-                      disabled={!slot.isAvailable}
-                      onClick={() => slot.isAvailable && handleSelectCategoryAndBin(slot.type, slot.bin?.id)}
-                      className={`relative flex select-none flex-col justify-between overflow-hidden rounded-xl border p-3 text-left transition-colors ${
-                        isSelectedCategory && slot.isAvailable
-                          ? 'border-[var(--accent)] bg-[var(--accent)]/10 font-bold text-[var(--text-strong)] ring-1 ring-[var(--accent)]/40 cursor-pointer'
-                          : slot.isAvailable
-                          ? 'border-[var(--primary)]/15 bg-white text-[var(--text-strong)]/70 hover:border-[var(--accent)]/40 hover:bg-[var(--accent)]/5 cursor-pointer'
-                          : 'border-[var(--primary)]/10 bg-[var(--primary)]/[0.03] text-[var(--text-strong)]/40 opacity-70 cursor-not-allowed'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <div className={`p-2 rounded-xl text-white ${!slot.isAvailable ? 'bg-gray-400' : meta.bg}`}>
-                          <Icon size={18} />
-                        </div>
-
-                        {slot.statusState === 'UNAVAILABLE' || slot.statusState === 'LIMIT_REACHED' ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase flex items-center gap-1 bg-rose-100 text-rose-800 border border-rose-200">
-                            <XCircle size={9} /> Unavailable Bin
-                          </span>
-                        ) : slot.statusState === 'NO_BIN' ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase flex items-center gap-1 bg-gray-200 text-gray-700 border border-gray-300">
-                            <Info size={9} /> No Bin at Location
-                          </span>
-                        ) : slot.statusState === 'DISPATCHED' ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase flex items-center gap-1 bg-[#FF5722]/15 text-[#FF5722] border border-[#FF5722]/30">
-                            <AlertTriangle size={9} /> Pending Pick Up
-                          </span>
-                        ) : slot.statusState === 'REPORTED_FULL' ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase flex items-center gap-1 bg-amber-100 text-amber-800 border border-amber-200">
-                            <AlertTriangle size={9} /> Reported Full
-                          </span>
-                        ) : isSelectedCategory ? (
-                          <span className="px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase bg-[var(--accent)] text-white">
-                            Selected
-                          </span>
-                        ) : (
-                          <span className="px-[var(--accent)] py-0.5 rounded-full text-[9px] font-bold bg-[#10B981]/15 text-[#10B981] border border-[#10B981]/30">
-                            Available
-                          </span>
-                        )}
-                      </div>
-
-                      <div>
-                        <p className={`text-xs font-bold ${isSelectedCategory && slot.isAvailable ? 'text-[var(--accent)]' : 'text-[var(--text-strong)]'}`}>
-                          {meta.label}
-                        </p>
-                        <p className="text-[10px] text-[var(--text-strong)]/60 font-medium mt-0.5 leading-snug">
-                          {meta.desc}
-                        </p>
-
-                        <div className="mt-2.5 pt-2 border-t border-gray-100 flex items-center justify-between text-[10px]">
-                          <span className="font-semibold text-gray-500">Status:</span>
-                          {slot.statusState === 'UNAVAILABLE' || slot.statusState === 'LIMIT_REACHED' ? (
-                            <span className="font-extrabold text-rose-600 flex items-center gap-1">
-                              <XCircle size={10} /> Unavailable Bin
-                            </span>
-                          ) : slot.statusState === 'NO_BIN' ? (
-                            <span className="font-extrabold text-gray-500 flex items-center gap-1">
-                              <Info size={10} /> No Bin at Location
-                            </span>
-                          ) : slot.statusState === 'DISPATCHED' ? (
-                            <span className="font-extrabold text-[#FF5722] flex items-center gap-1">
-                              <Clock size={10} /> Pending Pick Up
-                            </span>
-                          ) : slot.statusState === 'REPORTED_FULL' ? (
-                            <span className="font-extrabold text-amber-600 flex items-center gap-1">
-                              <AlertTriangle size={10} /> Reported Full
-                            </span>
-                          ) : (
-                            <span className="font-bold text-[var(--accent)] flex items-center gap-1">
-                              <Check size={10} /> Available
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-              {activeStation.slots.some(s => s.type === category && (s.statusState === 'REPORTED_FULL' || s.statusState === 'DISPATCHED')) && (
-                <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl flex items-start gap-2.5 text-xs mt-2">
-                  <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="font-bold text-amber-950">Notice: Category Already Reported Full</p>
-                    <p className="text-[11px] text-amber-800 mt-0.5">
-                      The <span className="font-bold">{category}</span> bin at <span className="font-bold">{locationName}</span> has already been reported full by a campus user. MRF staff have been dispatched for collection.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {category === 'RECYCLABLE' && (
-                <div className="rounded-2xl border border-[var(--primary)]/10 bg-[var(--background)]/50 p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-bold text-[var(--text-strong)]">What materials are inside this bin?</p>
-                      <p className="mt-0.5 text-[10px] font-medium text-[var(--text-strong)]/50">
-                        Each material earns its own points; Mixed / Others is 1 point.
-                      </p>
-                    </div>
-                    <span className="shrink-0 rounded-full bg-[var(--accent)]/10 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-[var(--accent)]">
-                      {selectedMaterials.length > 0 ? `${selectedMaterials.length} selected` : 'Required'}
-                    </span>
-                  </div>
-                  <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {REPORT_MATERIALS.map(material => {
-                      const checked = selectedMaterials.includes(material.code);
-                      return (
-                        <button
-                          key={material.code}
-                          type="button"
-                          aria-pressed={checked}
-                          onClick={() =>
-                            setSelectedMaterials(
-                              checked
-                                ? selectedMaterials.filter(code => code !== material.code)
-                                : material.code === 'others'
-                                  ? ['others']
-                                  : [...selectedMaterials.filter(code => code !== 'others'), material.code],
-                            )
-                          }
-                          className={`flex min-h-[44px] items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[11.5px] font-bold transition-colors ${
-                            checked
-                              ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--text-strong)]'
-                              : 'border-gray-200 bg-white text-[var(--text-strong)]/70 hover:border-[var(--accent)]/30'
-                          }`}
-                        >
-                          <span
-                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                              checked ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-gray-300 bg-white'
-                            }`}
-                          >
-                            {checked && <Check size={10} />}
-                          </span>
-                          <span className="min-w-0 flex-1">{material.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {selectedMaterials.includes('others') && (
-                    <input
-                      type="text"
-                      maxLength={60}
-                      value={otherMaterialLabel}
-                      onChange={e => setOtherMaterialLabel(e.target.value)}
-                      placeholder="Describe the mixed/unlisted material (optional)"
-                      className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-[var(--text-strong)] outline-none placeholder:text-gray-300 focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/20"
-                    />
-                  )}
-                </div>
-              )}
-              </div>
-            );
-          })()}
         </div>
+
+        {locationName ? (
+          <StudentPhotoEvidence
+            stepNumber={2}
+            capturedImage={capturedImage}
+            setCapturedImage={setCapturedImage || (() => {})}
+            isCapturing={isCapturing}
+            handleCapture={handleCapture}
+            handleFileChange={handleFileChange}
+          />
+        ) : (
+          <ReportStepLockedCard
+            step={2}
+            title="Photo Evidence"
+            hint="Pin a bin station or drop a scattered-trash pin on the map first. The camera unlocks after a location is set."
+          />
+        )}
+
+        {capturedImage ? (
+          <StudentWasteCategorySelector
+            capturedImage
+            isScatteredDebris={isScatteredDebris}
+            activeStation={activeStation ?? null}
+            category={category}
+            onSelectCategory={handleSelectCategoryAndBin}
+            selectedMaterials={selectedMaterials}
+            setSelectedMaterials={setSelectedMaterials}
+            otherMaterialLabel={otherMaterialLabel}
+            setOtherMaterialLabel={setOtherMaterialLabel}
+          />
+        ) : (
+          <ReportStepLockedCard
+            step={3}
+            title="Waste Category"
+            hint="Snap or upload photo evidence first. The category choices unlock after the photo step."
+          />
+        )}
         </div>
 
         <div className="space-y-4 sm:space-y-5 xl:col-span-4 xl:sticky xl:top-28">

@@ -170,7 +170,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ activeTab, s
       toast.error('Attach photo evidence before submitting.');
       return;
     }
-    if (category === 'RECYCLABLE' && selectedMaterials.length === 0) {
+    if (!isScatteredDebris && category === 'RECYCLABLE' && selectedMaterials.length === 0) {
       toast.error('Select at least one material inside the recyclable bin.');
       return;
     }
@@ -198,9 +198,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ activeTab, s
           imageUrl: capturedImage || undefined,
           isScatteredDebris: isScatteredDebris,
           reportType: 'WASTE',
-          materials: category === 'RECYCLABLE' ? selectedMaterials : [],
+          materials: !isScatteredDebris && category === 'RECYCLABLE' ? selectedMaterials : [],
           otherMaterialLabel:
-            category === 'RECYCLABLE' && selectedMaterials.includes('others')
+            !isScatteredDebris && category === 'RECYCLABLE' && selectedMaterials.includes('others')
               ? otherMaterialLabel.trim() || null
               : null,
         });

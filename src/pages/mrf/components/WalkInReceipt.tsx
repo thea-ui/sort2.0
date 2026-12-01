@@ -37,10 +37,11 @@ export const WalkInReceipt: React.FC<WalkInReceiptProps> = ({ receipt, onClose }
           <button
             type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 p-1.5 text-white/40 hover:text-white hover:bg-white/10 rounded-lg transition-colors cursor-pointer"
+            className="absolute top-4 right-4 inline-flex size-9 cursor-pointer items-center justify-center rounded-full bg-white/10 text-white/80 transition-colors hover:bg-white/20 hover:text-white"
             aria-label="Close receipt"
+            title="Close"
           >
-            <X size={16} />
+            <X size={18} strokeWidth={2.5} />
           </button>
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-2xl bg-[color-mix(in_srgb,var(--accent)_20%,white)] ring-1 ring-[var(--accent)]/30 flex items-center justify-center">
